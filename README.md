@@ -4,7 +4,7 @@
 
 **一个 JS 文件，零运行时依赖。** 本地运行，不需要账号、网络或特定 3D 引擎。提供直绘开关、输入优先、暂停恢复和缺少离屏能力时的回退。
 
-[接入指南](docs/api.md) · [交互示例](examples/demo) · [AI Skill](skills/aiui-canvas-boost) · [真机数据](reports/history.md) · [Mono3D 对照](benchmarks) · [画面核对](reports/inklab.md)
+[接入指南](docs/api.md) · [交互示例](examples/demo) · [AI Skill](skills/aiui-canvas-boost) · [Mono3D 真机实测](reports/mono3d.md) · [复测工程](benchmarks) · [画面核对](reports/inklab.md)
 
 <img src="docs/demo.png" width="480" alt="线框圆环动画，右上角显示双缓冲，轻点切换直绘">
 
@@ -47,6 +47,19 @@ export default {
 - **代价**。连续双缓冲多一帧流水线延迟。两张 480 × 352 RGBA 画布的像素约占 1.29 MiB，另有宿主和快照开销。先测目标设备上的显示帧率与操作延迟。
 
 ## 实测与复核
+
+同一个 [Mono3D 四环场景](reports/mono3d.md)，只切换交帧方式。一代 RG，480 × 352，正反两轮共 32 段，取系统合成时序。
+
+| 工作负载 | 直绘 FPS | 双缓冲 FPS | 增幅 |
+|---|---:|---:|---:|
+| Canvas 96 段 | 29.93 | **58.95** | 96.96% |
+| Canvas 384 段 | 10.55 | **15.96** | 51.24% |
+| Wasm 1,536 面 | 16.59 | **19.89** | 19.86% |
+| Wasm 6,144 面 | 13.76 | **16.57** | 20.41% |
+
+两轮网格速度有波动。请同时看[分段结果与慢帧](reports/results.md)和[真机实验条件](reports/mono3d.md)。双缓冲对每帧都要大量计算像素的场景帮助有限。
+
+### 游戏内的早期实现
 
 最初的调度方法来自《出招吧！》。下表是游戏内实现的历史 RG 真机记录，独立库的工作负载需要另测。
 
