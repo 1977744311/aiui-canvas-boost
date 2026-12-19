@@ -12,7 +12,7 @@
 
 ![AIUI 应用层通过 2D 或 3D 绘制器提供画面，AIUI Canvas Boost 管理双缓冲、帧调度与输入优先，再向 Rokid AIUI Runtime 提交画面](docs/architecture.svg)
 
-上两层列出应用和绘制方式的示例。绿色框中的 [Canvas Boost](canvas-boost.js) 已独立开源。**《出招吧！》自研 3D 引擎待开源**。
+上两层列出应用和绘制方式的示例。《出招吧！》自研的 3D 引擎 [AIUI Chuzhao3D](https://github.com/1977744311/aiui-chuzhao3d) 已独立开源。[接入示例](https://github.com/1977744311/aiui-chuzhao3d/blob/main/examples/aiui/pages/index/index.ink)展示了怎样用它画一架飞机，再交给绿色框中的 [Canvas Boost](canvas-boost.js) 调度和提交。
 
 我们用 Mono3D 做了[真机对照](reports/mono3d.md)。其他开源 3D 引擎只要能在 `draw` 回调中用传入的 Canvas 2D 上下文同步绘制完整一帧，也可以按这个接口适配。
 

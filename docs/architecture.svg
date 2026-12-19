@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="840" height="610" viewBox="0 0 840 610"
      role="img" aria-labelledby="title desc" lang="zh-CN">
   <title id="title">AIUI Canvas Boost 在应用和运行时之间的位置</title>
-  <desc id="desc">应用通过 draw 回调绘制内容。《出招吧！》自研 3D 引擎待开源。Mono3D 已做真机对照，其他开源 3D 引擎可按 Canvas 2D 接口适配。Canvas Boost 管理帧调度、两张离屏画布和页面提交。Rokid AIUI Runtime 执行 Canvas 2D 命令并显示画面。</desc>
+  <desc id="desc">应用通过 draw 回调绘制内容。《出招吧！》自研 3D 引擎 Chuzhao3D 已开源。Mono3D 已做真机对照，其他开源 3D 引擎可按 Canvas 2D 接口适配。Canvas Boost 管理帧调度、两张离屏画布和页面提交。Rokid AIUI Runtime 执行 Canvas 2D 命令并显示画面。</desc>
   <defs>
     <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
       <path d="M28 0H0V28" fill="none" stroke="#233449" stroke-width="1" opacity=".52"/>
@@ -12,13 +12,14 @@
       .items { font-size: 19px; font-weight: 500 }
       .label { font-size: 16px; fill: #b4c6d9; font-family: "JetBrains Mono", Menlo, Consolas, monospace; text-anchor: start }
       .boost { fill: #69f5af }
-      .status { font-size: 16px; font-weight: 600; fill: #ffd28b }
+      .status { font-size: 16px; font-weight: 600; fill: #69f5af }
       .tested { fill: #86dafa }
       .short { display: none }
       @media (max-width: 580px) {
         .items { font-size: 26px }
         .heading { font-size: 27px }
-        .status { font-size: 22px }
+        .status { font-size: 20px }
+        .tested { font-size: 22px }
         .engine { font-size: 23px }
         .label { font-size: 23px }
         .long { display: none }
@@ -60,8 +61,8 @@
     <g class="items engine">
       <text class="long" x="149" y="67">《出招吧！》自研 3D 引擎</text>
       <text class="short" x="149" y="67">出招吧！自研 3D 引擎</text>
-      <rect x="102" y="78" width="94" height="32" rx="8" fill="#35291e" stroke="#aa7941"/>
-      <text class="status" x="149" y="95" dominant-baseline="central">待开源</text>
+      <rect x="37" y="78" width="224" height="32" rx="8" fill="#0b3430" stroke="#258566"/>
+      <text class="status" x="149" y="95" dominant-baseline="central">Chuzhao3D · 已开源</text>
 
       <text x="338" y="67">Mono3D</text>
       <rect x="285" y="78" width="106" height="32" rx="8" fill="#0b2c40" stroke="#377795"/>
