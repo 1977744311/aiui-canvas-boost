@@ -51,3 +51,13 @@ node scripts/compare.mjs dist/abba.json dist/baab.json
 ```
 
 在模拟器中可执行 [InkLab 场景](../tests/inklab/mono3d.mjs)。将它复制到生成目录下的 `e2e/scenarios/` 后，运行 `inklab-e2e dist/bench --scenario mono3d --scenario-timeout 290000 --no-video`。模拟器截图用于验收画面与顺序，不能替代眼镜性能数据。
+
+## 在眼镜上核对固定画面
+
+在性能测试之外单独运行。用 `npm run poses` 生成测试页，打开生成的 `dist/poses` 工程，让它保持在第一张四环图。确认设备空闲，运行以下命令。
+
+```sh
+python3 -B benchmarks/poses.py --serial "$SERIAL" --advance --out dist/poses-rg.json
+```
+
+`--advance` 会发送 63 次 Enter。每个姿势依次跑直绘和双缓冲，等页面提交第三帧并暂停后再用 ADB 读取整屏 PNG。脚本检查窗口、日志标记与顺序，计算 SHA-256，仅保存每对图片的摘要。全程保持测试页在前台，避免通知和遮挡。32 个直绘样本和 32 个双缓冲样本各自都须互不重复。PNG 不同可能来自系统浮层或编码，需再检查实际像素。图片相同只能验证给定姿势的系统截图，不涉及镜片或运动时延。

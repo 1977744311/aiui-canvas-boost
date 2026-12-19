@@ -54,4 +54,18 @@ for (const version of ['0.21.1', '0.22.0']) {
     }
   }
 }
+for (const device of ['rg', 'rg2']) {
+  const file = 'reports/data/poses-' + device + '.json'
+  if (!existsSync(resolve(root,file))) continue
+  const pairs = JSON.parse(read(file))
+  const reference = JSON.parse(read('reports/data/ink-0.21.1.json')).poses.pairs
+  assert.equal(pairs.length, 32)
+  for (const [i, p] of pairs.entries()) {
+    assert.equal(p.scene, reference[i].scene)
+    assert.equal(p.seconds, reference[i].seconds)
+    assert.match(p.direct, /^[a-f0-9]{64}$/)
+    assert.equal(p.direct, p.buffered, 'Mismatched still ' + i)
+  }
+  assert.equal(new Set(pairs.map(p => p.direct)).size, 32)
+}
 console.log('OK · synchronized copies, upstream files, reports and local links')

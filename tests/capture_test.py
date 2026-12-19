@@ -3,9 +3,11 @@ from pathlib import Path
 import sys
 import unittest
 import json
+import struct
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
 from frame_timeline import fields, window, decode, PENDING
+from poses import expected, digest
 from capture import measurements, SCENES, parse
 from layer_times import parse_latency, layer_window, select_layer, parse_swaps
 
@@ -127,6 +129,17 @@ Flags,IntendedVsync,SwapBuffers,Other
         self.assertEqual(parse(' 427.053  42 10 I Ink : CB_END 0 110\n'), (427053000000, 'END', '0 110'))
         self.assertIsNone(parse('other output'))
 
+    def test_pose_gate(self):
+        self.assertEqual(expected(0), '0 lines96 direct 0')
+        self.assertEqual(expected(53), '53 mesh6144 buffered 1')
+        self.assertEqual(expected(63), '63 mesh6144 buffered 10.5')
+        self.assertEqual(len(set(expected(i) for i in range(64))), 64)
+        image = (Path(__file__).resolve().parents[1] / 'docs/lines96.png').read_bytes()
+        self.assertEqual(len(digest(image)), 64)
+        for bad in (b'', image[:-15], image[:16]+struct.pack('>II',100,100)+image[24:]):
+            with self.assertRaises(ValueError):
+                digest(bad)
+
     def test_order_clocks_and_schema(self):
         for order in ('ABBA', 'BAAB'):
             rows = measurements(*fake_run(order))
@@ -135,6 +148,12 @@ Flags,IntendedVsync,SwapBuffers,Other
             self.assertEqual(rows[0]['appGapsUs'], [100_000] * 79)
             self.assertEqual(rows[0]['appNs'], 7900000000)
             self.assertEqual(set(rows[0]), {'source','scene','mode','run','appNs','appFrames','appGapsUs','gapsNs'})
+
+    def test_missing_whole_timestamp_batch_is_not_a_clock_failure(self):
+        events, trace = fake_run()
+        events.pop(3)
+        with self.assertRaisesRegex(ValueError, 'Missing app samples'):
+            measurements(events, trace)
 
     def test_truncated_batches_or_path_change_invalidate_run(self):
         for index, bad in [(1, '0 lines96 buffered'), (3, '[0,1,[2,3,4]]')]:

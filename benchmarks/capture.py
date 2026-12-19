@@ -46,7 +46,9 @@ def measurements(events, trace, source="timeline"):
                 raise ValueError("Missing submission timestamps")
             times.extend(batch)
             pos += 1
-        if text != f'{i} {len(times)}' or not times or abs(times[-1] * 1000 - (stop-start)) > 75_000_000:
+        if text != f'{i} {len(times)}' or not times:
+            raise ValueError(f"Missing app samples, stage {i}: CB_END {text}, received {len(times)}")
+        if abs(times[-1] * 1000 - (stop-start)) > 75_000_000:
             raise ValueError(f"Clock mismatch at stage {i}")
         if any(type(t) is not int for t in times) or any(a >= b for a, b in zip(times, times[1:])):
             raise ValueError("Non-monotonic application clock")

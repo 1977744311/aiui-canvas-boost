@@ -1,6 +1,6 @@
 # 同一段四环动画，换一种交帧方式
 
-2026-12-20（北京时间）。我们在 Rokid 眼镜上用 [AIUI Mono3D 的四环绘制器](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/a95d2ad5d56d5a3ceb6889b009bc357aca6fb715) 做了独立测试。A、B 都使用本库和同一组绘制函数，唯一的应用配置差异是 `doubleBuffer`。感兴趣的是相同内容下的两种交帧路径。结果不能用来比较两个项目的优劣，也不能推算其他应用的提升倍数。
+2026-12-20（北京时间）。我们在 Rokid 眼镜上用 [AIUI Mono3D 的四环绘制器](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/a95d2ad5d56d5a3ceb6889b009bc357aca6fb715) 做了独立测试。A、B 都使用本库和同一组绘制函数，唯一的应用配置差异是 `doubleBuffer`。结果不能用来比较两个项目的优劣，也不能推算其他应用的提升倍数。
 
 [跑一轮](../benchmarks/README.md) · [分段数据](results.md) · [固定姿势对照](inklab.md) · [图形来源及许可](../benchmarks/mono3d/LICENSE)
 
@@ -27,7 +27,19 @@
 
 [RG 2 窗口交换间隔与应用间隔](data/mono3d-rg2-swap.json) · 共 6,885 个窗口间隔
 
+## 真机画面是否相同
+
+在性能采集之外，另用固定姿势页面运行四个场景，每个场景八组姿势，直绘与双缓冲各一次。每次重复绘制指定时刻的同一姿势，提交第三帧后暂停。从设备外部用 ADB 截取完整系统画面，逐对计算 PNG 的 SHA-256。还检查了每条路径的 32 张图互不重复，以排除静态黑屏或重复旧帧。
+
+| 设备 | 完整 PNG 相同 | 校验值 |
+| --- | ---: | --- |
+| RG | 32 / 32 | [32 对摘要](data/poses-rg.json) |
+
+截图相同能验证选定姿势的输出。交帧有一帧延迟，运动中的同一墙钟时刻可能看到不同姿势。应用内频繁读取像素还存在[不同的测试结果](inklab.md)。[复测固定画面](../benchmarks/README.md#在眼镜上核对固定画面)
+
 ## 如何复算
+
+两代基准使用相同的 [Canvas Boost 源码](https://github.com/1977744311/aiui-canvas-boost/blob/ec8efa93dd9767b036e79292758bf0f92578a29e/canvas-boost.js)，文件 SHA-256 为 `06861f1e6be713c0158eadc404c45b282df5fef6ecfe4594b32ded5d9076049c`。测试时库和配套 Skill 的 JS 文件相同。
 
 ```sh
 node scripts/compare.mjs reports/data/mono3d-rg.json
