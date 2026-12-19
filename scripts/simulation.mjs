@@ -4,12 +4,13 @@ import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 
 const roots = process.argv.slice(2)
-if (roots.length !== 4) throw new Error('Pass report directories for switch, mono3d, poses and pixels, in that order')
+if (![4, 7].includes(roots.length)) throw new Error('Pass report directories: switch mono3d poses pixels [AA BA BB]')
 const results = {}
 const scenes = ['lines96', 'lines384', 'mesh1536', 'mesh6144']
 const hash = data => createHash('sha256').update(data).digest('hex')
-for (const [i, name] of ['switch','mono3d','poses','pixels'].entries()) {
-  const root = roots[i]
+for (const [i, root] of roots.entries()) {
+  const name = ['switch', 'mono3d', 'poses'][i] || 'pixels'
+  const order = ['AB', 'AA', 'BA', 'BB'][i - 3]
   const meta = JSON.parse(readFileSync(join(root, 'last-run.json')))
   const {engineBuild,wasmSha256} = meta.runtimeLocks[0]
   const scenario = meta.scenarios.find(s => s.id === name)
@@ -18,7 +19,12 @@ for (const [i, name] of ['switch','mono3d','poses','pixels'].entries()) {
   assert.equal(engineBuild, results.engineBuild)
   assert.equal(wasmSha256, results.wasmSha256)
   const log = readFileSync(join(root, name, 'engine.log'), 'utf8')
-  const summary = results[name] = {steps: scenario.steps.length, screenshots: scenario.shots.length}
+  const summary = {steps: scenario.steps.length, screenshots: scenario.shots.length}
+  if (i < 4) results[name] = summary
+  else {
+    results.controls ||= {}
+    results.controls[order] = summary
+  }
   if (name === 'mono3d') {
     assert.match(log, /CB_DONE ABBA/)
     assert.doesNotMatch(log, /CB_ABORT/)
@@ -66,7 +72,7 @@ for (const [i, name] of ['switch','mono3d','poses','pixels'].entries()) {
       const n = Object.values(summary.differentPixels).flatMap(s => s[key])
       summary[key] = {identical: n.filter(x => !x).length, differences: n.reduce((a,b) => a+b,0)}
     }
-    assert.ok(log.includes('CB_PIXEL_DONE 64 ' + summary.first.differences + ' ' + summary.repeat.differences))
+    assert.ok(log.includes('CB_PIXEL_DONE 64 ' + summary.first.differences + ' ' + summary.repeat.differences + ' ' + order))
   }
 }
 console.log(JSON.stringify(results, null, 2))

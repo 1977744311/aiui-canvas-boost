@@ -3,6 +3,6 @@ export default {
   build() {
     return [{ wait: 12000 }, {shot: 'comparison'},
       {expect: () => (window.__inklab_engineLog || []).some(row =>
-        /CB_PIXEL_DONE 64 \d+ \d+$/.test(row.text)) || 'Missing foreground readback results'}]
+        /CB_PIXEL_DONE 64 \d+ \d+ [AB]{2}$/.test(row.text)) || 'Missing foreground readback results'}]
   }
 }

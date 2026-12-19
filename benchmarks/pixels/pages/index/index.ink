@@ -6,6 +6,7 @@ import { createOrbit } from '../../mono3d/examples/orbit.js'
 import { createRenderer } from '../../canvas-boost.js'
 import { makeScene } from '../../scenes.js'
 
+const order = 'AB'
 const scenes = ['lines96', 'lines384', 'mesh1536', 'mesh6144']
 const slots = [0, .37, 1, 2.8, 4.25, 6, 8.3, 10.5]
 
@@ -29,15 +30,16 @@ export default {
     this.setData({label: '检查失败 · ' + msg})
     console.info('CB_PIXEL_FAIL ' + msg)
   },
-  probe(index, buffered) {
+  probe(index, second) {
     if (this.stopped) return
     if (index === scenes.length) {
       this.frames = null
       this.setData({label: '首轮 ' + this.cold + ' px   ·   重复 ' + this.total + ' px'})
-      console.info('CB_PIXEL_DONE ' + [this.pairs,this.cold,this.total].join(' '))
+      console.info('CB_PIXEL_DONE ' + [this.pairs, this.cold, this.total, order].join(' '))
       return
     }
-    if (!buffered) this.frames = []
+    if (!second) this.frames = []
+    const buffered = order[second ? 1 : 0] === 'B'
     const paint = makeScene(scenes[index], this.orbit)
     const loop = this.loop = createRenderer({
       context: this.screen, width: 480, height: 352, doubleBuffer: buffered,
@@ -46,7 +48,7 @@ export default {
         if (s.fallback || s.mode !== (buffered ? 'buffered' : 'direct')) return this.fail('path')
         const image = this.screen.getImageData(0, 0, 480, 352)
         const pixels = new Uint32Array(image.data.buffer, image.data.byteOffset, 480 * 352)
-        if (!buffered) this.frames.push(pixels.slice())
+        if (!second) this.frames.push(pixels.slice())
         else {
           const expected = this.frames[id-1]
           let lit = 0, changed = 0
@@ -56,13 +58,13 @@ export default {
           }
           if (lit < 1000) return this.fail('empty')
           this.pairs++
-          if (id<=slots.length) this.cold += changed
+          if (id <= slots.length) this.cold += changed
           else this.total += changed
           console.info('CB_PIXEL ' + [scenes[index], id, lit, changed].join(' '))
         }
         if (id === samples.length) {
           loop.destroy()
-          this.timer = setTimeout(() => this.probe(index + (buffered ? 1 : 0), !buffered), 50)
+          this.timer = setTimeout(() => this.probe(index + (second ? 1 : 0), !second), 50)
         }
       }
     })

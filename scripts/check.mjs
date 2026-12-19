@@ -32,4 +32,26 @@ for (const file of ['README.md', 'docs/api.md', 'benchmarks/README.md', 'reports
     assert.ok(existsSync(path) && realpathSync(path).startsWith(root), file + ' -> ' + link)
   }
 }
+
+for (const version of ['0.21.1', '0.22.0']) {
+  const data = JSON.parse(read('reports/data/ink-' + version + '.json'))
+  assert.equal(data.engineBuild, version)
+  assert.equal(data.mono3d.completed.length, 16)
+  assert.equal(data.poses.pairs.length, 32)
+  assert.ok(data.poses.pairs.every(item => item.direct === item.buffered))
+  if (version === '0.21.1') {
+    for (const scene of ['lines96', 'mesh6144']) {
+      const expected = data.poses.pairs.find(p => p.scene === scene && p.seconds === 2.8)
+      assert.equal(expected.direct, createHash('sha256').update(bytes('docs/' + scene + '.png')).digest('hex'))
+    }
+  }
+  for (const [kind, row] of Object.entries({AB: data.pixels, ...data.controls})) {
+    for (const key of ['first', 'repeat']) {
+      const counts = Object.values(row.differentPixels).flatMap(scene => scene[key])
+      assert.equal(counts.length, 32, kind)
+      assert.equal(counts.filter(n => n === 0).length, row[key].identical)
+      assert.equal(counts.reduce((a,b) => a+b, 0), row[key].differences)
+    }
+  }
+}
 console.log('OK · synchronized copies, upstream files, reports and local links')
