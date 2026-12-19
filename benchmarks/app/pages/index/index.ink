@@ -65,12 +65,21 @@ export default {
         if (stats.fallback || stats.mode !== mode || stats.scheduler !== 'raf' ||
             id !== times.length || stats.discarded) return this.fail('path')
         console.info('CB_END ' + i + ' ' + times.length)
-        // No logging, readback or HUD changes inside a measurement window.
-        for (let k = 0; k < times.length; k += 80) {
-          console.info('CB_US ' + JSON.stringify([i, k, times.slice(k, k + 80)]))
-        }
+        // Do not burst several console lines in the same task. On some
+        // glasses that loses whole chunks even when logcat stays attached.
+        // Use the existing gap between stages and never log in a timed draw.
         this.results.push(1e6 * (times.length-1)/(times[times.length-1]-times[0]))
-        this.timer = setTimeout(() => this.stage(i+1), 140)
+        const nextAt = clock() + 140
+        let k = 0
+        const send = () => {
+          if (!this.running) return
+          const chunk = times.slice(k, k + 144)
+          console.info('CB_US ' + JSON.stringify([i, k, chunk]))
+          k += chunk.length
+          if (k < times.length) this.timer = setTimeout(send, 22)
+          else this.timer = setTimeout(() => this.stage(i+1), Math.max(20, nextAt - clock()))
+        }
+        this.timer = setTimeout(send, 22)
       }
     })
     this.renderer = r

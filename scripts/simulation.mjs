@@ -30,6 +30,12 @@ for (const [i, root] of roots.entries()) {
     assert.doesNotMatch(log, /CB_ABORT/)
     const starts = [...log.matchAll(/CB_START (\d+) (\w+) (\w+)/g)]
     const ends = [...log.matchAll(/CB_END (\d+) (\d+)/g)]
+    const sampled = Array.from({ length: 16 }, () => [])
+    for (const [, text] of log.matchAll(/CB_US (.*)$/gm)) {
+      const [stage, offset, times] = JSON.parse(text)
+      assert.equal(sampled[stage].length, offset, 'Missing or duplicated application timestamps')
+      sampled[stage].push(...times)
+    }
     assert.equal(starts.length, 16)
     assert.equal(ends.length, 16)
     summary.completed = starts.map(([, idx, scene, mode], index) => {
@@ -37,7 +43,11 @@ for (const [i, root] of roots.entries()) {
       assert.equal(ends[index][1], idx)
       assert.equal(scene, scenes[index >> 2])
       assert.equal(mode, 'ABBA'[index % 4] === 'A' ? 'direct' : 'buffered')
-      return { scene, mode, submits: Number(ends[index][2]) }
+      const submits = Number(ends[index][2])
+      assert.equal(sampled[index].length, submits)
+      assert.ok(sampled[index].every((t, i, list) =>
+        Number.isInteger(t) && t >= 0 && (!i || t > list[i - 1])))
+      return { scene, mode, submits }
     })
   }
   if (name === 'poses') {

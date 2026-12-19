@@ -42,6 +42,8 @@ python3 benchmarks/capture.py --serial "$SERIAL" --out dist/baab.json
 
 ## 读数据
 
+每段结束后才发送应用时间戳。在部分设备上，同一任务连续输出多条长日志会遇到整条缺失。当前测试页每批最多 144 个时间戳，批间留出约 22 ms。发送在段间完成。采集器核对每批编号、起始位置、总条数和末帧时间。出现 `Missing app samples` 时应重跑整轮，不把应用和系统的计数互相补齐。
+
 每段取开始后 [2, 10) 秒，保留应用与系统各自的相邻时间差。`appGapsUs` 单位为微秒。`appFrames` 是该窗口内应用间隔数量，`appNs` 是这些间隔的总纳秒数。`gapsNs` 在默认模式下为主缓冲图层关联的实际 DisplayFrame 完成时间间隔。按令牌去重，丢弃的缓冲不会增加帧数。不同阶段之间不跨段连线。
 
 应用先后提交的帧数和系统完成合成的帧数可能不同。录制文件时间戳和肉眼看到的更新也各有含义。用 [FrameTimeline](https://perfetto.dev/docs/data-sources/frametimeline) 复核显示完成时刻。在每个设备上分别看结果。
