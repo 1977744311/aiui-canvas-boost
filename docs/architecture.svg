@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="580" viewBox="0 0 840 580"
+     role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">AIUI Canvas Boost 在应用和运行时之间的位置</title>
+  <desc id="desc">应用用自己的 2D 或 3D 绘制器实现 draw 回调。Canvas Boost 管理帧调度、两张离屏画布和页面提交。Rokid AIUI Runtime 执行 Canvas 2D 命令并显示画面。</desc>
+  <defs>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0V28" fill="none" stroke="#233449" stroke-width="1" opacity=".52"/>
+    </pattern>
+    <style>
+      text { font-family: "JetBrains Mono", "SFMono-Regular", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; text-anchor: middle; fill: #eaf2fc }
+      .heading { font-size: 22px; font-weight: 650 }
+      .items { font-size: 19px; font-weight: 500 }
+      .label { font-size: 16px; fill: #b4c6d9; font-family: "JetBrains Mono", Menlo, Consolas, monospace; text-anchor: start }
+      .boost { fill: #69f5af }
+      .short { display: none }
+      @media (max-width: 580px) {
+        .items { font-size: 26px }
+        .heading { font-size: 27px }
+        .label { font-size: 23px }
+        .long { display: none }
+        .short { display: inline }
+      }
+      .line { stroke: #36526b; stroke-width: 1.5 }
+    </style>
+  </defs>
+
+  <rect width="840" height="580" rx="16" fill="#060e1e"/>
+  <rect width="840" height="580" rx="16" fill="url(#grid)"/>
+
+  <!-- Arrows connect entire layers. Examples in the rows are independent. -->
+  <g fill="none" stroke="#93acc5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M420 117v22m-7-7 7 7 7-7"/>
+    <path d="M420 249v24m-7-7 7 7 7-7" stroke="#55efa4"/>
+    <path d="M420 475v24m-7-7 7 7 7-7" stroke="#55efa4"/>
+  </g>
+  <text class="label long" x="440" y="267">draw(ctx, dt, seconds, frameId)</text>
+  <text class="label short" x="440" y="268">draw(ctx, …)</text>
+  <text class="label" x="440" y="493">flush()</text>
+
+  <g transform="translate(0 22)">
+    <rect x="24" y="0" width="792" height="86" rx="10" fill="#0b2437" stroke="#377795" stroke-width="1.5"/>
+    <text class="heading" x="420" y="31" style="fill:#7edff8">AIUI 应用层</text>
+    <path class="line" d="M222 46v24m198-24v24m198-24v24"/>
+    <g class="items">
+      <text x="123" y="66">出招吧！</text>
+      <text x="321" y="66">铁面私教</text>
+      <text x="519" y="66">第三方游戏</text>
+      <text x="717" y="66">普通应用</text>
+    </g>
+  </g>
+
+  <g transform="translate(0 148)">
+    <rect x="24" y="0" width="792" height="92" rx="10" fill="#101e33" stroke="#4c6481" stroke-width="1.5"/>
+    <text class="heading" x="420" y="33">内容渲染层</text>
+    <path class="line" d="M222 49v24m198-24v24m198-24v24"/>
+    <g class="items">
+      <text x="123" y="69">自研 3D 引擎</text>
+      <text x="321" y="69">Mono3D</text>
+      <text x="519" y="69">原生 Canvas</text>
+      <text x="717" y="69">2D 动画</text>
+    </g>
+  </g>
+
+  <g transform="translate(0 284)">
+    <rect x="24" y="0" width="792" height="182" rx="10" fill="#082c28" stroke="#52e5a2" stroke-width="2"/>
+    <g fill="none" stroke="#69f5af" stroke-width="2.2" stroke-linejoin="round">
+      <rect x="266" y="17" width="24" height="17" rx="3"/>
+      <rect x="273" y="24" width="24" height="17" rx="3" fill="#082c28"/>
+    </g>
+    <text class="boost" x="445" y="39" font-size="26" font-weight="700">AIUI Canvas Boost</text>
+    <path d="M48 57h744m-504 15v93m264-93v93" stroke="#256051" stroke-width="1.5"/>
+    <g class="items">
+      <text x="156" y="91">双缓冲渲染</text>
+      <text x="420" y="91">跨帧并行</text>
+      <text x="684" y="91">帧率调度</text>
+      <text x="156" y="125">输入优先</text>
+      <text x="420" y="125">自动回退直绘</text>
+      <text x="684" y="125">提交帧率统计</text>
+      <text x="156" y="159">画布管理</text>
+      <text x="420" y="159">生命周期</text>
+      <text x="684" y="159">帧快照</text>
+    </g>
+  </g>
+
+  <rect x="24" y="510" width="792" height="48" rx="10" fill="#132137" stroke="#4c6481" stroke-width="1.5"/>
+  <text class="heading" x="420" y="542">Rokid AIUI Runtime</text>
+</svg>

@@ -2,13 +2,17 @@
 
 把 Rokid AIUI 的连续 Canvas 动画接到双缓冲上。画布线程处理上一帧时，脚本在另一张画布上准备下一帧。适用于 2D 动画、游戏和通过 Canvas 2D 输出的 3D 场景。
 
-**一个 JS 文件，零运行时依赖。** 本地运行，不需要账号、网络或特定 3D 引擎。提供直绘开关、输入优先、暂停恢复和缺少离屏能力时的回退。
+**一个 JS 文件，零运行时依赖，MIT 开源。** 本地运行，不需要账号、网络或特定 3D 引擎。提供直绘开关、输入优先、暂停恢复和缺少离屏能力时的回退。
 
-[接入指南](docs/api.md) · [交互示例](examples/demo) · [AI Skill](skills/aiui-canvas-boost) · [Mono3D 真机实测](reports/mono3d.md) · [复测工程](benchmarks) · [画面核对](reports/inklab.md)
+[整体架构](#整体架构) · [接入指南](docs/api.md) · [交互示例](examples/demo) · [AI Skill](skills/aiui-canvas-boost) · [Mono3D 真机实测](reports/mono3d.md) · [复测工程](benchmarks) · [画面核对](reports/inklab.md)
 
-<img src="docs/demo.png" width="480" alt="线框圆环动画，右上角显示双缓冲，轻点切换直绘">
+## 整体架构
 
-*示例在 InkLab 中的画面。左下角显示页面提交速率，眼镜实际显示速率需要单独测量。*
+应用决定画什么，Canvas Boost 负责调度和提交。用 `start(draw)` 注册绘制回调，就能继续使用原有的 2D 或 3D 绘制器。
+
+![AIUI 应用层通过 2D 或 3D 绘制器提供画面，AIUI Canvas Boost 管理双缓冲、帧调度与输入优先，再向 Rokid AIUI Runtime 提交画面](docs/architecture.svg)
+
+上两层是应用与绘制方式的示例。《出招吧！》提供了最初的调度实现，Mono3D 用于[真机对照](reports/mono3d.md)。接入时只需引入绿色框中的 [Canvas Boost](canvas-boost.js)。
 
 ## 快速接入
 
@@ -39,6 +43,10 @@ export default {
 每次用回调给出的 `ctx` 同步画完整帧。库负责清屏、调度和最终的 `flush()`。`dt` 和 `seconds` 的单位都是秒。修改输入状态后调用 `requestImmediate()`，下一次绘制直接上屏并丢掉队列中的旧画面。
 
 在 [完整示例](examples/demo/pages/index/index.ink) 中轻点或按 Enter 即可切换路径。示例目录可单独使用，仓库根目录包含测试与数据。
+
+<img src="docs/demo.png" width="480" alt="线框圆环动画，右上角显示双缓冲，轻点切换直绘">
+
+*示例在 InkLab 中的画面。左下角显示页面提交速率，眼镜实际显示速率需要单独测量。*
 
 ## 什么时候值得用
 

@@ -1,6 +1,6 @@
 # 接入 Canvas 2D
 
-[首页](../README.md) · [完整页面](../examples/demo/pages/index/index.ink) · [源代码](../canvas-boost.js)
+[首页](../README.md) · [整体架构](../README.md#整体架构) · [完整页面](../examples/demo/pages/index/index.ink) · [源代码](../canvas-boost.js)
 
 ## 接口
 
