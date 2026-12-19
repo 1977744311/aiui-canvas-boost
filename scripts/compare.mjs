@@ -1,3 +1,4 @@
+import { validate } from './validate-run.mjs'
 import { readFileSync } from 'node:fs'
 import { combine } from './metrics.mjs'
 import { strict as assert } from 'node:assert'
@@ -5,15 +6,9 @@ import { strict as assert } from 'node:assert'
 const files = process.argv.slice(2)
 assert.ok(files.length, 'Pass one or more JSON files from benchmarks/capture.py')
 const rows = files.flatMap(file => JSON.parse(readFileSync(file, 'utf8')))
-const sources = new Set(rows.map(row => row.source))
-assert.ok(sources.size === 1 && ['timeline', 'layer'].includes(rows[0].source), 'Use one clock source')
-for (const r of rows) {
-  assert.ok(['direct', 'buffered'].includes(r.mode))
-  assert.equal(r.appGapsUs.length, r.appFrames)
-  assert.ok(r.appGapsUs.every(n => Number.isSafeInteger(n) && n > 0))
-  assert.equal(r.appGapsUs.reduce((a, b) => a + b, 0) * 1000, r.appNs)
-}
+validate(rows)
 const fmt = n => n.toFixed(2)
+console.log(rows[0].source === 'swap' ? 'Window swaps (not display FPS)\n' : 'Display timing · ' + rows[0].source + '\n')
 console.log('| Workload | Direct FPS | Buffered FPS | Change | Direct P95 ms | Buffered P95 ms |')
 console.log('|---|---:|---:|---:|---:|---:|')
 for (const name of new Set(rows.map(r => r.scene))) {

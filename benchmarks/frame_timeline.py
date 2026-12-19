@@ -43,12 +43,32 @@ def fields(data):
         yield tag >> 3, value
 
 
+def snapshot_offset(message):
+    # ClockSnapshot.clocks contains absolute paired timestamps. Wall time
+    # does not participate. Logcat markers always use CLOCK_MONOTONIC.
+    times = {}
+    for tag, entry in fields(message):
+        if tag != 1:
+            continue
+        clock = dict(fields(entry))
+        if clock.get(1) in (3, 6) and 2 in clock:
+            times[clock[1]] = clock[2] * clock.get(4, 1)
+    if 3 in times and 6 in times:
+        return times[6] - times[3]
+    return None
+
+
 def decode(trace, pid):
     clocks, layers, displays, end = Counter(), defaultdict(list), {}, {}
+    offsets = []
     for field, packet in fields(trace):
         if field != 1:
             continue
         p = dict(fields(packet))
+        if 6 in p:
+            offset = snapshot_offset(p[6])
+            if offset is not None:
+                offsets.append(offset)
         if 76 not in p:
             continue
         clocks[p.get(58)] += 1
@@ -63,8 +83,18 @@ def decode(trace, pid):
                 displays[f[2]] = (ts, f[1], f.get(4))
             elif f[4] == pid and f.get(11) == 1 and b'InputMethod' not in f.get(5, b''):
                 layers[f.get(5, b'')].append((ts, f.get(3), f.get(6)))
-    if set(clocks) != {3} or not layers:
-        raise ValueError(f"Expected CLOCK_MONOTONIC app buffers. Clocks={dict(clocks)} layers={len(layers)}")
+    if set(clocks) == {6}:
+        # BOOTTIME includes suspend, MONOTONIC excludes it. Require stable
+        # trace-local offsets instead of guessing from the machine's uptime.
+        if not offsets or max(offsets) - min(offsets) > 1_000_000:
+            raise ValueError("Missing or inconsistent paired BOOTTIME/MONOTONIC snapshots")
+        offset = sorted(offsets)[len(offsets) // 2]
+        layers = {key: [(t-offset, token, kind) for t, token, kind in values]
+                  for key, values in layers.items()}
+        displays = {key: (t-offset, cookie, kind) for key, (t, cookie, kind) in displays.items()}
+        end = {key: (t-offset if t < PENDING else t) for key, t in end.items()}
+    if set(clocks) not in ({3}, {6}) or not layers:
+        raise ValueError(f"Unsupported app buffer stream. Clocks={dict(clocks)} layers={len(layers)}")
     ranked = sorted(layers.values(), key=len, reverse=True)
     if len(ranked) > 1 and len(ranked[0]) == len(ranked[1]):
         raise ValueError("Ambiguous target layer")

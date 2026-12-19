@@ -69,3 +69,41 @@ def layer_window(times, start, stop):
     if len(kept) < 3 or kept[0] - start > 500_000_000 or stop - kept[-1] > 500_000_000:
         raise ValueError("No complete layer timestamps on the log clock")
     return [b - a for a, b in zip(kept, kept[1:])]
+
+
+def parse_swaps(text):
+    """Window swaps, not display completions. Keep this clock separate."""
+
+    groups = []
+    for section in text.split("Window: ")[1:]:
+        if section.startswith("InputMethod") or "Flags," not in section:
+            continue
+        header = section[section.index("Flags,"):].splitlines()[0].split(",")
+        if "SwapBuffers" not in header:
+            continue
+        col = header.index("SwapBuffers")
+        stamps = set()
+        for line in section.splitlines():
+            if re.match(r"^\d+,", line):
+                t = int(line.split(",")[col])
+                if 0 < t < PENDING:
+                    stamps.add(t)
+        if stamps:
+            groups.append(stamps)
+    return max(groups, key=max, default=set())
+
+
+class WindowTimes(LayerTimes):
+    def layer(self):
+        match = re.search(r'mCurrentFocus=Window\{([0-9a-f]+) u\d+ ' + re.escape(self.package), self.shell('dumpsys window | grep mCurrentFocus'))
+        if not match:
+            raise ValueError("No foreground benchmark")
+        return match[1]
+
+    def sample(self):
+        batch = parse_swaps(self.shell('dumpsys gfxinfo ' + self.package + ' framestats'))
+        if self.previous and batch and self.previous.isdisjoint(batch):
+            raise ValueError("Swap history rolled over between samples")
+        if batch:
+            self.previous = batch
+            self.all.update(batch)

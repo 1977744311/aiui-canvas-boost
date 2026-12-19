@@ -1,3 +1,4 @@
+import { validate } from './validate-run.mjs'
 import { readFileSync, existsSync } from 'node:fs'
 import { combine } from './metrics.mjs'
 
@@ -27,16 +28,40 @@ console.log('\n### 分场')
 console.log(header)
 const scenes = { Cat: '双老猫 · 全彩', Sheep: '双绵绵 · 全彩', CatMono: '双老猫 · 单绿', SheepMono: '双绵绵 · 单绿' }
 for (const row of games) print(names[row.run] + ' · ' + scenes[row.scene], [row])
-if (existsSync(new URL('../reports/data/mono3d.json', import.meta.url))) {
-  const rows = data('mono3d')
-  console.log('\n## Mono3D · 独立对照')
-  console.log(header)
+for (const [file, model, source] of [
+  ['mono3d-rg', 'RG', 'timeline'],
+  ['mono3d-rg2', 'RG 2', 'timeline'],
+  ['mono3d-rg2-swap', 'RG 2', 'swap']
+]) {
+  if (!existsSync(new URL('../reports/data/' + file + '.json', import.meta.url))) continue
+  const rows = validate(data(file), true)
+  const swap = source === 'swap'
+  const title = swap ? '窗口交换' : '系统合成'
+  console.log('\n## Mono3D · ' + model + ' · ' + title)
+  if (swap) console.log('\n仅计 SwapBuffers，不参与系统合成统计。')
+  const head = '\n| 组别 | 间隔数 | 秒数 | 应用 FPS | ' + title + ' FPS | P95 ms | 1% low | 超过 100 ms |\n|---|---:|---:|---:|---:|---:|---:|---:|'
+  function table(label, group) {
+    const s = combine(group)
+    console.log('| ' + [label, s.intervals, fmt(s.seconds), fmt(s.submit), fmt(s.fps),
+      fmt(s.p95), fmt(s.low), s.over100].join(' | ') + ' |')
+  }
+  if (!rows.every(r => r.source === source)) throw new Error('Mixed measurement sources')
+  console.log('\n每格为直绘 → 双缓冲，单位 FPS。两轮合并按间隔总数除以总时长。')
+  console.log('\n| 场景 | 首轮 ABBA | 反序 BAAB | 合并 | 变化 |')
+  console.log('|---|---:|---:|---:|---:|')
   for (const scene of new Set(rows.map(r => r.scene))) {
-    for (const mode of new Set(rows.map(r => r.mode))) {
-      print(scene + ' · ' + mode, rows.filter(r => r.scene === scene && r.mode === mode))
+    const values = ['ABBA', 'BAAB', ''].map(order => ['direct', 'buffered'].map(mode =>
+      combine(rows.filter(r => r.run.startsWith(order) && r.scene === scene && r.mode === mode)).fps))
+    const [a, b] = values[2]
+    console.log('| ' + [scene, ...values.map(pair => pair.map(fmt).join(' → ')), fmt((b/a-1)*100) + '%'].join(' | ') + ' |')
+  }
+  console.log(head)
+  for (const scene of new Set(rows.map(r => r.scene))) {
+    for (const mode of ['direct', 'buffered']) {
+      table(scene + ' · ' + mode, rows.filter(r => r.scene === scene && r.mode === mode))
     }
   }
-  console.log('\n### 分段')
-  console.log(header)
-  for (const row of rows) print(row.run + ' · ' + row.scene + ' · ' + row.mode, [row])
+  console.log('\n### ' + model + ' · ' + title + ' · 分段')
+  console.log(head)
+  for (const row of rows) table(row.run + ' · ' + row.scene + ' · ' + row.mode, [row])
 }

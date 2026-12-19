@@ -10,7 +10,7 @@ from threading import Thread
 import time
 
 from frame_timeline import record, window
-from layer_times import LayerTimes, layer_window
+from layer_times import LayerTimes, WindowTimes, layer_window
 
 HOST = 'com.rokid.os.sprite.assistserver'
 SCENES = ['lines96', 'lines384', 'mesh1536', 'mesh6144']
@@ -53,7 +53,7 @@ def measurements(events, trace, source="timeline"):
         inner = [t for t in times if 2_000_000 <= t < 10_000_000]
         if len(inner) < 3 or inner[0] > 2_500_000 or inner[-1] < 9_500_000:
             raise ValueError("Incomplete application window")
-        reader = layer_window if source == "layer" else window
+        reader = layer_window if source != "timeline" else window
         gaps = reader(trace, start+2_000_000_000, start+10_000_000_000)
         result.append(dict(source=source, run=f'{order}-{i+1:02}', scene=scene, mode=mode,
                            appFrames=len(inner)-1, appNs=(inner[-1]-inner[0])*1000,
@@ -76,7 +76,8 @@ def capture(serial, source):
     def pid():
         return int(subprocess.check_output(adb+['shell', 'pidof', HOST], timeout=10))
     target = pid()
-    layer = LayerTimes(adb, HOST) if source == 'layer' else None
+    sampler = {'layer': LayerTimes, 'swap': WindowTimes}.get(source)
+    layer = sampler(adb, HOST) if sampler else None
     if layer:
         layer.sample()
     log = ['logcat', '-v', 'monotonic']
@@ -132,7 +133,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--serial', required=True)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--source', choices=['timeline', 'layer'], default='timeline')
+    parser.add_argument('--source', choices=['timeline', 'layer', 'swap'], default='timeline')
     args = parser.parse_args()
     if args.out.exists():
         parser.error('Choose a new output path')

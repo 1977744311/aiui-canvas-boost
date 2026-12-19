@@ -7,7 +7,7 @@ import json
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
 from frame_timeline import fields, window, decode, PENDING
 from capture import measurements, SCENES, parse
-from layer_times import parse_latency, layer_window, select_layer
+from layer_times import parse_latency, layer_window, select_layer, parse_swaps
 
 
 def var(n):
@@ -29,8 +29,8 @@ def message(*items):
     return bytes(out)
 
 
-def packet(ts, kind, *values):
-    return message((1, message((8, ts), (58, 3), (76, message((kind, message(*values)))))))
+def packet(ts, kind, *values, clock=3):
+    return message((1, message((8, ts), (58, clock), (76, message((kind, message(*values)))))))
 
 
 def fake_run(order='ABBA'):
@@ -65,6 +65,25 @@ class Timeline(unittest.TestCase):
         result = window(decode(bytes(data), 42), 0, 500_000_000)
         self.assertEqual(result, [50_000_000, 50_000_000, 100_000_000, 100_000_000, 50_000_000])
 
+    def test_boottime_alignment_and_clock_changes(self):
+        def snapshot(offset):
+            a = message((1, 3), (2, 1200), (4, 1000))
+            b = message((1, 6), (2, 1200000+offset))
+            return message((1, message((6, message((1, a), (1, b))))))
+        offset = 2468000000000
+        raw = bytearray()
+        for i in range(8):
+            ts = (i+1) * 33333333 + offset
+            raw += packet(ts, 4, (1, 100+i), (2, 200+i), (3, i), (4, 42), (11, 1), clock=6)
+            raw += packet(ts+1, 2, (1, 300+i), (2, i), (4, 1), clock=6)
+            raw += packet(ts+2, 5, (1, 300+i), clock=6)
+        good = snapshot(offset) + bytes(raw)
+        result = window(decode(good, 42), 0, 500000000)
+        self.assertEqual(result, [33333333] * 7)
+        for bad in [bytes(raw), good+snapshot(offset+5000000), good+packet(1, 5, (1, 444))]:
+            with self.assertRaises(ValueError):
+                decode(bad, 42)
+
     def test_layer_filters(self):
         self.assertEqual(select_layer('mCurrentFocus=Window{ab7 u0 demo.app}',
                                       'ab7 demo.app#123\naba demo.app#789', 'demo.app'), 'ab7 demo.app#123')
@@ -75,6 +94,25 @@ class Timeline(unittest.TestCase):
         self.assertEqual(layer_window([1,10,20,40,100],10,100), [10,20])
         with self.assertRaises(ValueError):
             layer_window([10,20],0,1000)
+
+    def test_swap_source_selects_recent_non_ime_window(self):
+        report = """Window: previous
+Flags,IntendedVsync,SwapBuffers,Other
+0,123,456,789
+Window: InputMethod
+Flags,IntendedVsync,SwapBuffers,Other
+0,1111,2000,2222
+Window: active
+Flags,IntendedVsync,SwapBuffers,Other
+0,123,9223372036854775807,789
+0,123,565,789
+0,133,677,889
+0,133,677,889
+"""
+        self.assertEqual(parse_swaps(report), {565, 677})
+        events, (_, _, ends) = fake_run()
+        rows = measurements(events, sorted(ends.values()), 'swap')
+        self.assertTrue(all(r['source'] == 'swap' for r in rows))
 
     def test_invalid_traces_fail(self):
         for broken in [b'\x80', b'\x00', b'\x0a\x0b\xff']:

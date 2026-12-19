@@ -34,6 +34,12 @@ python3 benchmarks/capture.py --serial "$SERIAL" --out dist/baab.json
 
 如设备没有可用的 FrameTimeline 记录，采集器支持在两轮都添加 `--source layer`。这条路径按当前前台窗口匹配唯一的 SurfaceFlinger 图层，轮询 `--latency`，按 [Android FrameTracker 的列顺序](https://android.googlesource.com/platform/frameworks/native/%2B/master/services/surfaceflinger/FrameTracker.cpp)取第二列实际呈现时间，排除零值和未完成的时间戳，再去重。窗口更换或环形记录失去重叠时判为无效。采集查询本身可能带来开销。两种采集源的结果分开比较。
 
+### 不同 Android 时钟
+
+部分系统在 FrameTimeline 用 [Perfetto clock ID](https://perfetto.dev/docs/reference/trace-packet-proto) 3（MONOTONIC），另一些用 6（BOOTTIME）。记录器对 6 读取同一条跟踪内成对的 ClockSnapshot，用 BOOTTIME 减去两钟偏移中位数，再对齐单调时钟的日志窗口。缺少配对、同一轮的偏移波动超过 1 ms、混合时钟或图层不唯一时会拒绝结果。不要把两个时钟的原始纳秒直接相减。
+
+当系统没有可用的合成或呈现记录，可在两轮都使用 `--source swap`。以 `dumpsys gfxinfo … framestats` 的 SwapBuffers 时刻测量窗口交换，轮询时核对相邻历史有重叠。这反映窗口提交节奏，不可用作实际显示帧率。导出的 `source` 分别为 `timeline`、`layer` 或 `swap`，比较工具拒绝混用。
+
 ## 读数据
 
 每段取开始后 [2, 10) 秒，保留应用与系统各自的相邻时间差。`appGapsUs` 单位为微秒。`appFrames` 是该窗口内应用间隔数量，`appNs` 是这些间隔的总纳秒数。`gapsNs` 在默认模式下为主缓冲图层关联的实际 DisplayFrame 完成时间间隔。按令牌去重，丢弃的缓冲不会增加帧数。不同阶段之间不跨段连线。
