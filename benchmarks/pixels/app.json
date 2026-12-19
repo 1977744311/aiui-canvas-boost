@@ -1,0 +1,14 @@
+{
+  "agentName": "Canvas Pixels",
+  "agentDesc": "用四个固定场景核对两条路径画面的像素。",
+  "pages": [
+    "pages/index/index"
+  ],
+  "permissions": [],
+  "window": {
+    "navigationBarTitleText": "Canvas Pixels",
+    "viewport": {
+      "width": "device-width"
+    }
+  }
+}

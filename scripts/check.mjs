@@ -24,7 +24,7 @@ for (const line of read('benchmarks/mono3d.sha256').trim().split('\n')) {
 }
 const report = execFileSync(process.execPath, ['scripts/report.mjs'], { cwd: root, encoding: 'utf8' })
 assert.equal(report, read('reports/results.md'), 'Regenerate with node scripts/report.mjs > reports/results.md')
-for (const file of ['README.md', 'docs/api.md', 'benchmarks/README.md', 'reports/history.md',
+for (const file of ['README.md', 'docs/api.md', 'benchmarks/README.md', 'reports/history.md', 'reports/inklab.md',
                     'skills/aiui-canvas-boost/SKILL.md']) {
   for (const [, link] of read(file).matchAll(/\]\(([^)\s]+)\)/g)) {
     if (/^https:|^#/.test(link)) continue

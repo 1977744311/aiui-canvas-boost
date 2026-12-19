@@ -10,6 +10,7 @@ from threading import Thread
 import time
 
 from frame_timeline import record, window
+from layer_times import LayerTimes, layer_window
 
 HOST = 'com.rokid.os.sprite.assistserver'
 SCENES = ['lines96', 'lines384', 'mesh1536', 'mesh6144']
@@ -23,7 +24,7 @@ def parse(line):
         return int(s) * 10**9 + int((sub + '000000000')[:9]), tag, payload.strip()
 
 
-def measurements(events, trace):
+def measurements(events, trace, source="timeline"):
     order = events[0][2]
     if order not in ('ABBA', 'BAAB') or events[-1][1:] != ('DONE', order):
         raise ValueError("Run incomplete")
@@ -52,8 +53,9 @@ def measurements(events, trace):
         inner = [t for t in times if 2_000_000 <= t < 10_000_000]
         if len(inner) < 3 or inner[0] > 2_500_000 or inner[-1] < 9_500_000:
             raise ValueError("Incomplete application window")
-        gaps = window(trace, start+2_000_000_000, start+10_000_000_000)
-        result.append(dict(run=f'{order}-{i+1:02}', scene=scene, mode=mode,
+        reader = layer_window if source == "layer" else window
+        gaps = reader(trace, start+2_000_000_000, start+10_000_000_000)
+        result.append(dict(source=source, run=f'{order}-{i+1:02}', scene=scene, mode=mode,
                            appFrames=len(inner)-1, appNs=(inner[-1]-inner[0])*1000,
                            appGapsUs=[b-a for a, b in zip(inner, inner[1:])], gapsNs=gaps))
     if pos != len(events) - 1:
@@ -69,13 +71,16 @@ def monitor(reader, queue):
     queue.put(None)
 
 
-def capture(serial):
+def capture(serial, source):
     adb = ['adb', '-s', serial]
     def pid():
         return int(subprocess.check_output(adb+['shell', 'pidof', HOST], timeout=10))
     target = pid()
-    log = ['logcat', '-v', 'monotonic', '-s', 'Ink:I']
-    stream = subprocess.Popen(adb + log + ['-T', '1'], stdout=subprocess.PIPE,
+    layer = LayerTimes(adb, HOST) if source == 'layer' else None
+    if layer:
+        layer.sample()
+    log = ['logcat', '-v', 'monotonic']
+    stream = subprocess.Popen(adb + log + ['-T', '1', '-s', 'Ink:I'], stdout=subprocess.PIPE,
                               text=True, errors='replace')
     messages = Queue()
     Thread(target=monitor, args=(stream.stdout, messages), daemon=True).start()
@@ -88,20 +93,34 @@ def capture(serial):
         if not begin or begin[1] != 'BEGIN':
             raise ValueError("Expected CB_BEGIN, reload the idle page")
         print('Recording ' + begin[2], flush=True)
-        trace = record(adb, target, 211)
         events = [begin]
+        deadline = time.monotonic() + 220
+        trace = None if layer else record(adb, target, 211)
+        next_poll = 0
         while events[-1][1] != 'DONE':
-            event = messages.get(timeout=5)
+            if time.monotonic() > deadline:
+                raise TimeoutError('Incomplete run')
+            if layer and time.monotonic() >= next_poll:
+                layer.sample()
+                next_poll = time.monotonic() + 0.85
+            try:
+                event = messages.get(timeout=.4 if layer else 5)
+            except Empty:
+                if layer:
+                    continue
+                raise
             if not event or event[1] in ('ABORT', 'BEGIN'):
                 raise ValueError("Interrupted run")
             events.append(event)
-        again = subprocess.check_output(adb + log + ['-d', '-t', '3000'],
+        if layer:
+            trace = layer.finish()
+        again = subprocess.check_output(adb + log + ['-d', '-s', 'Ink:I'],
                                         timeout=10, text=True, errors='replace')
         final = [v for line in again.splitlines() if (v := parse(line)) and v[1] == 'DONE']
         if (not final or final[-1][2] != events[-1][2] or
                 abs(final[-1][0] - events[-1][0]) > 10_000_000 or target != pid()):
             raise ValueError("Host process or log clock changed")
-        return measurements(events, trace)
+        return measurements(events, trace, source)
     except Empty:
         raise TimeoutError("No matching benchmark markers")
     finally:
@@ -113,10 +132,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--serial', required=True)
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--source', choices=['timeline', 'layer'], default='timeline')
     args = parser.parse_args()
     if args.out.exists():
         parser.error('Choose a new output path')
-    values = capture(args.serial)
+    values = capture(args.serial, args.source)
     with args.out.open('x', encoding='utf-8') as dest:
         json.dump(values, dest, separators=(',', ':'))
         dest.write('\n')

@@ -3,34 +3,12 @@
 import wx from 'wx'
 import wasm from '../../mono3d/assets/mono3d.wasm'
 import { createOrbit } from '../../mono3d/examples/orbit.js'
-import { tubeOrbit } from '../../mono3d/examples/tubes.js'
+import { makeScene } from '../../scenes.js'
 import { createRenderer } from '../../canvas-boost.js'
 
 const W = 480, H = 352, DURATION = 12000
 const SCENES = ['lines96', 'lines384', 'mesh1536', 'mesh6144']
 const clock = () => performance.now()
-
-function makeScene(name, orbit) {
-  const painters = new Map()
-  return (ctx, dt, seconds) => {
-    let paint = painters.get(ctx)
-    if (!paint) {
-      if (name === 'lines96' || name === 'lines384') {
-        paint = tubeOrbit(ctx, name === 'lines96' ? 24 : 96)
-      } else {
-        const image = ctx.createImageData(W, H)
-        const out = new Uint8Array(image.data.buffer, image.data.byteOffset, image.data.byteLength)
-        paint = (t, yaw) => {
-          orbit.draw(t, name === 'mesh1536', yaw)
-          out.set(orbit.pixels)
-          ctx.putImageData(image, 0, 0)
-        }
-      }
-      painters.set(ctx, paint)
-    }
-    paint(seconds, .05 * Math.sin(1.4 * seconds))
-  }
-}
 
 export default {
   data: { title: 'Canvas Lab', note: '正在准备四环场景' },

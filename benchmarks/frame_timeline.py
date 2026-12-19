@@ -64,7 +64,7 @@ def decode(trace, pid):
             elif f[4] == pid and f.get(11) == 1 and b'InputMethod' not in f.get(5, b''):
                 layers[f.get(5, b'')].append((ts, f.get(3), f.get(6)))
     if set(clocks) != {3} or not layers:
-        raise ValueError("No CLOCK_MONOTONIC buffer trace for this process")
+        raise ValueError(f"Expected CLOCK_MONOTONIC app buffers. Clocks={dict(clocks)} layers={len(layers)}")
     ranked = sorted(layers.values(), key=len, reverse=True)
     if len(ranked) > 1 and len(ranked[0]) == len(ranked[1]):
         raise ValueError("Ambiguous target layer")

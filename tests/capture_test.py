@@ -1,0 +1,110 @@
+"""Off-device checks for the numeric export and frame selection logic."""
+from pathlib import Path
+import sys
+import unittest
+import json
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
+from frame_timeline import fields, window, decode, PENDING
+from capture import measurements, SCENES, parse
+from layer_times import parse_latency, layer_window, select_layer
+
+
+def var(n):
+    b = bytearray()
+    while n > 127:
+        b.append(n & 127 | 128)
+        n >>= 7
+    b.append(n)
+    return b
+
+
+def message(*items):
+    out = bytearray()
+    for key, value in items:
+        if type(value) is int:
+            out += var(8 * key) + var(value)
+        else:
+            out += var(8 * key + 2) + var(len(value)) + value
+    return bytes(out)
+
+
+def packet(ts, kind, *values):
+    return message((1, message((8, ts), (58, 3), (76, message((kind, message(*values)))))))
+
+
+def fake_run(order='ABBA'):
+    events = [(0, 'BEGIN', order)]
+    entries, refs, ends = [], {}, {}
+    scenarios = SCENES if order == 'ABBA' else SCENES[::-1]
+    for i in range(16):
+        start = (i * 13 + 3) * 10**9
+        mode = 'direct' if order[i % 4] == 'A' else 'buffered'
+        events.append((start, 'START', f'{i} {scenarios[i//4]} {mode}'))
+        events.append((start + 12 * 10**9, 'END', f'{i} 120'))
+        events.append((start + 12 * 10**9, 'US', json.dumps([i, 0, [j * 100_000 for j in range(1, 121)]])))
+        for t in range(120):
+            token = 120 * i + t
+            ts = start + t * 100_000_000
+            entries.append((ts, token, 1))
+            refs[token] = (ts + 1, token, 1)
+            ends[token] = ts + 2
+    return events + [(211_000_000_000, 'DONE', order)], (entries, refs, ends)
+
+
+class Timeline(unittest.TestCase):
+    def test_skip_other_pid_and_dropped_buffer_and_count_display_once(self):
+        data = bytearray()
+        for i in range(9):
+            t = (i + 1) * 50_000_000
+            data += packet(t, 4, (1, 20+i), (2, 40+i), (3, max(i, 1)),
+                           (4, 999 if i == 4 else 42), (5, b'layer'),
+                           (6, 4 if i == 6 else 1), (11, 1))
+            data += packet(t+1, 2, (1, 60+i), (2, i), (4, 1))
+            data += packet(t+2, 5, (1, 60+i))
+        result = window(decode(bytes(data), 42), 0, 500_000_000)
+        self.assertEqual(result, [50_000_000, 50_000_000, 100_000_000, 100_000_000, 50_000_000])
+
+    def test_layer_filters(self):
+        self.assertEqual(select_layer('mCurrentFocus=Window{ab7 u0 demo.app}',
+                                      'ab7 demo.app#123\naba demo.app#789', 'demo.app'), 'ab7 demo.app#123')
+        with self.assertRaises(ValueError):
+            select_layer('mCurrentFocus=Window{ab7 u0 demo.app}', 'foo', 'demo.app')
+        records = '16666666\n1 10 20\n2 -1 30\n3 0 50\n1 10 20\n4 9223372036854775807 23'
+        self.assertEqual(parse_latency(records), {10})
+        self.assertEqual(layer_window([1,10,20,40,100],10,100), [10,20])
+        with self.assertRaises(ValueError):
+            layer_window([10,20],0,1000)
+
+    def test_invalid_traces_fail(self):
+        for broken in [b'\x80', b'\x00', b'\x0a\x0b\xff']:
+            with self.assertRaises(ValueError):
+                list(fields(broken))
+        _, trace = fake_run()
+        trace[2][1] = PENDING
+        with self.assertRaises(ValueError):
+            window(trace, 0, 5_000_000_000)
+
+    def test_parse_only_markers(self):
+        self.assertEqual(parse(' 427.053  42 10 I Ink : CB_END 0 110\n'), (427053000000, 'END', '0 110'))
+        self.assertIsNone(parse('other output'))
+
+    def test_order_clocks_and_schema(self):
+        for order in ('ABBA', 'BAAB'):
+            rows = measurements(*fake_run(order))
+            self.assertEqual(len(rows), 16)
+            self.assertEqual(rows[0]['gapsNs'], [100_000_000] * 79)
+            self.assertEqual(rows[0]['appGapsUs'], [100_000] * 79)
+            self.assertEqual(rows[0]['appNs'], 7900000000)
+            self.assertEqual(set(rows[0]), {'source','scene','mode','run','appNs','appFrames','appGapsUs','gapsNs'})
+
+    def test_truncated_batches_or_path_change_invalidate_run(self):
+        for index, bad in [(1, '0 lines96 buffered'), (3, '[0,1,[2,3,4]]')]:
+            events, trace = fake_run()
+            events[index] = (*events[index][:2], bad)
+            with self.assertRaises(ValueError):
+                measurements(events, trace)
+
+
+if __name__ == '__main__':
+    unittest.main()

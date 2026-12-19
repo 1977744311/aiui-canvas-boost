@@ -4,7 +4,7 @@
 
 **一个 JS 文件，零运行时依赖。** 本地运行，不需要账号、网络或特定 3D 引擎。提供直绘开关、输入优先、暂停恢复和缺少离屏能力时的回退。
 
-[接入指南](docs/api.md) · [交互示例](examples/demo) · [AI Skill](skills/aiui-canvas-boost) · [真机数据](reports/history.md) · [Mono3D 对照](benchmarks)
+[接入指南](docs/api.md) · [交互示例](examples/demo) · [AI Skill](skills/aiui-canvas-boost) · [真机数据](reports/history.md) · [Mono3D 对照](benchmarks) · [画面核对](reports/inklab.md)
 
 <img src="docs/demo.png" width="480" alt="线框圆环动画，右上角显示双缓冲，轻点切换直绘">
 
@@ -57,6 +57,8 @@ export default {
 
 [方法、限制与间隔数据](reports/history.md) · [逐组复算](reports/results.md) · [在自己的眼镜上用 Mono3D 比较两种路径](benchmarks/README.md)
 
+[Mono3D 画面核对](reports/inklab.md)包含 Ink 0.21.1 和 0.22.0 两个运行时。各 32 对固定姿势外部截图完全一致。连续在应用内读回像素时，首轮线段有 7 对不同，第二轮全部一致。
+
 ## 使用 Skill
 
 仓库内的 [aiui-canvas-boost](skills/aiui-canvas-boost/SKILL.md) 包含库副本、安装脚本和验收方法。可将 `skills/aiui-canvas-boost` 整个目录放进项目的 `.agents/skills/`，或使用 Skills CLI。
@@ -77,8 +79,11 @@ Node.js 22+，核心测试与数据复算无需安装 npm 依赖。
 npm test
 npm run check
 npm run report
+python3 -B tests/capture_test.py  # 可选，检查 Android 采集器
 npm run demo      # 生成 dist/demo
 npm run bench     # 生成 dist/bench，含四环对照
+npm run poses     # 固定姿势截图对照
+npm run pixels    # 连续读回诊断
 ```
 
 生成命令使用新目录，可指定路径，如 `npm run bench -- ./my-bench`。若已装 AIX CLI，可用 `aix check dist/demo` 和 `aix pack dist/demo -o dist/demo.aix` 验证应用。

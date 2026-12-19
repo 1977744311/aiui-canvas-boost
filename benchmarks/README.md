@@ -11,6 +11,8 @@
 
 这些负载来自 [AIUI Mono3D 的 a95d2ad](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/a95d2ad5d56d5a3ceb6889b009bc357aca6fb715)。[原始文件](mono3d) 包含两个绘制入口、三个库文件、Wasm 和 [MIT 许可](mono3d/LICENSE)，逐字节原样保留。[校验清单](mono3d.sha256) 可离线检查。接入与计时由本项目提供，未使用上游测试页的固定 30 Hz 调度器，也未采用上游报告的成绩。
 
+[两版 Ink 的画面核对与可复现的固定姿势测试](../reports/inklab.md)
+
 ## 跑一轮
 
 ```sh
@@ -30,9 +32,11 @@ python3 benchmarks/capture.py --serial "$SERIAL" --out dist/baab.json
 
 采集器需要 Python 3.10+、ADB、已授权的目标设备和 Android 12+ 的 Perfetto FrameTimeline 数据源。限定目标宿主 `com.rokid.os.sprite.assistserver`。程序只读取 Ink 基准标记和合成时序，不负责安装或点击。它把跟踪保留在内存中，输出只有测试组合与相对间隔。设备不支持、时钟漂移、切屏、缺帧段、路径回退或进程更换都会让本轮无效。
 
+如设备没有可用的 FrameTimeline 记录，采集器支持在两轮都添加 `--source layer`。这条路径按当前前台窗口匹配唯一的 SurfaceFlinger 图层，轮询 `--latency`，按 [Android FrameTracker 的列顺序](https://android.googlesource.com/platform/frameworks/native/%2B/master/services/surfaceflinger/FrameTracker.cpp)取第二列实际呈现时间，排除零值和未完成的时间戳，再去重。窗口更换或环形记录失去重叠时判为无效。采集查询本身可能带来开销。两种采集源的结果分开比较。
+
 ## 读数据
 
-每段取开始后 [2, 10) 秒，保留应用与系统各自的相邻时间差。`appGapsUs` 单位为微秒。`appFrames` 是该窗口内应用间隔数量，`appNs` 是这些间隔的总纳秒数。`gapsNs` 为主缓冲图层关联的实际 DisplayFrame 完成时间间隔。按令牌去重，丢弃的缓冲不会增加帧数。不同阶段之间不跨段连线。
+每段取开始后 [2, 10) 秒，保留应用与系统各自的相邻时间差。`appGapsUs` 单位为微秒。`appFrames` 是该窗口内应用间隔数量，`appNs` 是这些间隔的总纳秒数。`gapsNs` 在默认模式下为主缓冲图层关联的实际 DisplayFrame 完成时间间隔。按令牌去重，丢弃的缓冲不会增加帧数。不同阶段之间不跨段连线。
 
 应用先后提交的帧数和系统完成合成的帧数可能不同。录制文件时间戳和肉眼看到的更新也各有含义。用 [FrameTimeline](https://perfetto.dev/docs/data-sources/frametimeline) 复核显示完成时刻。在每个设备上分别看结果。
 
