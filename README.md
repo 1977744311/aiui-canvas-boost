@@ -1,0 +1,88 @@
+# AIUI Canvas Boost
+
+把 Rokid AIUI 的连续 Canvas 动画接到双缓冲上。画布线程处理上一帧时，脚本在另一张画布上准备下一帧。适用于 2D 动画、游戏和通过 Canvas 2D 输出的 3D 场景。
+
+**一个 JS 文件，零运行时依赖。** 本地运行，不需要账号、网络或特定 3D 引擎。提供直绘开关、输入优先、暂停恢复和缺少离屏能力时的回退。
+
+[接入指南](docs/api.md) · [交互示例](examples/demo) · [AI Skill](skills/aiui-canvas-boost) · [真机数据](reports/history.md) · [Mono3D 对照](benchmarks)
+
+<img src="docs/demo.png" width="480" alt="线框圆环动画，右上角显示双缓冲，轻点切换直绘">
+
+*示例在 InkLab 中的画面。左下角显示页面提交速率，眼镜实际显示速率需要单独测量。*
+
+## 快速接入
+
+把 [canvas-boost.js](canvas-boost.js) 和 [LICENSE](LICENSE) 放入应用的 `lib/`。在页面放一个 `<canvas id="scene" width="480" height="352"/>`，用下面的代码替换这张画布原来的刷新循环。已有生命周期逻辑请合并保留。
+
+```js
+import wx from 'wx'
+import { createRenderer } from '../../lib/canvas-boost.js'
+
+export default {
+  onReady() {
+    this.loop = createRenderer({
+      context: wx.createCanvasContext('scene'),
+      width: 480, height: 352,
+      doubleBuffer: true
+    })
+    this.loop.start((ctx, dt, seconds) => {
+      ctx.fillStyle = '#62ff87'
+      ctx.fillRect(222 + 140 * Math.sin(seconds * 2), 158, 36, 36)
+    })
+  },
+  onHide() { this.loop?.pause() },
+  onShow() { this.loop?.resume() },
+  onUnload() { this.loop?.destroy() }
+}
+```
+
+每次用回调给出的 `ctx` 同步画完整帧。库负责清屏、调度和最终的 `flush()`。`dt` 和 `seconds` 的单位都是秒。修改输入状态后调用 `requestImmediate()`，下一次绘制直接上屏并丢掉队列中的旧画面。
+
+在 [完整示例](examples/demo/pages/index/index.ink) 中轻点或按 Enter 即可切换路径。示例目录可单独使用，仓库根目录包含测试与数据。
+
+## 什么时候值得用
+
+- **优先试双缓冲**。整帧重绘，Canvas 命令密集，脚本准备和画布绘制都有明显开销。
+- **保留直绘对照**。交互优先、增量笔迹、低频刷新或逐像素软件渲染。额外复制也可能更慢。可设 `doubleBuffer: false` 比较同一场景。
+- **代价**。连续双缓冲多一帧流水线延迟。两张 480 × 352 RGBA 画布的像素约占 1.29 MiB，另有宿主和快照开销。先测目标设备上的显示帧率与操作延迟。
+
+## 实测与复核
+
+最初的调度方法来自《出招吧！》。下表是游戏内实现的历史 RG 真机记录，独立库的工作负载需要另测。
+
+| 对照 | 起点显示 FPS | 改动后显示 FPS | 范围 |
+|---|---:|---:|---|
+| 旧首页，同一新版 3D、全彩高画质 | 27.10 | 47.45 | rAF 直绘 → rAF 与双缓冲 |
+| 双人对战，自动画质 | 17.11 | 42.37 | 整版更新，含场景、截图与选招优化 |
+
+[方法、限制与间隔数据](reports/history.md) · [逐组复算](reports/results.md) · [在自己的眼镜上用 Mono3D 比较两种路径](benchmarks/README.md)
+
+## 使用 Skill
+
+仓库内的 [aiui-canvas-boost](skills/aiui-canvas-boost/SKILL.md) 包含库副本、安装脚本和验收方法。可将 `skills/aiui-canvas-boost` 整个目录放进项目的 `.agents/skills/`，或使用 Skills CLI。
+
+```sh
+npx skills add 1977744311/aiui-canvas-boost --skill aiui-canvas-boost
+```
+
+可以这样开始。
+
+> 使用 $aiui-canvas-boost 检查当前 AIUI 页面的绘制循环，保留已有交互，加入可切换的双缓冲。在同一场景对比画面、输入和帧率。
+
+## 本地开发
+
+Node.js 22+，核心测试与数据复算无需安装 npm 依赖。
+
+```sh
+npm test
+npm run check
+npm run report
+npm run demo      # 生成 dist/demo
+npm run bench     # 生成 dist/bench，含四环对照
+```
+
+生成命令使用新目录，可指定路径，如 `npm run bench -- ./my-bench`。若已装 AIX CLI，可用 `aix check dist/demo` 和 `aix pack dist/demo -o dist/demo.aix` 验证应用。
+
+## 许可
+
+[MIT](LICENSE)。独立社区项目。对照程序使用 [AIUI Mono3D](https://github.com/EasonZhu1997/AIUI-Mono3D) 的少量原始文件，保留其 [MIT 许可](benchmarks/mono3d/LICENSE)。库和 Skill 不依赖这些文件。

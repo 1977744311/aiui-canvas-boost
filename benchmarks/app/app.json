@@ -1,0 +1,14 @@
+{
+  "agentName": "Canvas Lab",
+  "agentDesc": "在同一副眼镜上对照直绘与双缓冲，测量四环运动。",
+  "pages": [
+    "pages/index/index"
+  ],
+  "permissions": [],
+  "window": {
+    "navigationBarTitleText": "Canvas Lab",
+    "viewport": {
+      "width": "device-width"
+    }
+  }
+}

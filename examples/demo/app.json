@@ -1,0 +1,14 @@
+{
+  "agentName": "Canvas Boost",
+  "agentDesc": "轻点切换直绘与双缓冲，查看相同动画的画布提交频率。",
+  "pages": [
+    "pages/index/index"
+  ],
+  "permissions": [],
+  "window": {
+    "navigationBarTitleText": "Canvas Boost",
+    "viewport": {
+      "width": "device-width"
+    }
+  }
+}

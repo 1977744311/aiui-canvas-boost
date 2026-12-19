@@ -1,0 +1,4 @@
+interface:
+  display_name: "AIUI Canvas Boost"
+  short_description: "为 Rokid AIUI 画布接入双缓冲，验证帧率、输入和画面一致性"
+  default_prompt: "使用 $aiui-canvas-boost 检查当前 AIUI 页面的绘制循环，保留原画面与操作，接入可切换的双缓冲并验证效果。"

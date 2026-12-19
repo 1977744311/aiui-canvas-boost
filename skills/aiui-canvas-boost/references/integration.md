@@ -1,0 +1,32 @@
+# Page integration
+
+Adapt paths and dimensions. `width` and `height` must equal the canvas pixel attributes. Load resources before starting the loop.
+
+```js
+import wx from 'wx'
+import { createRenderer } from '../../lib/canvas-boost.js'
+
+export default {
+  onReady() {
+    this.loop = createRenderer({
+      context: wx.createCanvasContext('scene'),
+      width: 480, height: 352, doubleBuffer: true
+    })
+    this.loop.start((ctx, dt, seconds, frameId) => {
+      // Redraw the whole scene and HUD synchronously on ctx.
+      this.paint(ctx, seconds)
+    })
+    if (this.hidden) this.loop.pause()
+  },
+  onShow() { this.hidden = false; this.loop?.resume() },
+  onHide() { this.hidden = true; this.loop?.pause() },
+  onUnload() { this.loop?.destroy(); this.loop = null }
+}
+```
+
+- Merge existing handlers. `start` is once per instance. `pause` discards queued pixels. `resume` keeps elapsed seconds, excludes hidden time and gives `dt = 0` on the first frame back. Destroy before changing the mounted target or its pixel dimensions.
+- Pass `fps` only for an explicit cap (1–240). By default the renderer follows display callbacks. A timer is the fallback when rAF is absent. Inspect `getStats()` for `mode`, `scheduler`, `fallback`, `drawn`, `submitted`, `discarded`, `pending`, `submitFps` and `lastSubmitMs`.
+- The loop clears its target each frame. No extra rAF, timer or `ctx.flush()` inside paint. Balance saves and restores. Do not close over a fixed context. Cache context-bound drawers per target, for example `Map<ctx, drawer>` for Mono3D. Release them with the renderer.
+- Call `requestImmediate()` after applying a tap or other discrete input. The next scheduled draw bypasses the rate cap and queue. Repeated calls coalesce. Paused loops stay paused.
+- Optional `onSubmit(nowMs, frameId)` runs after a page flush. Buffered mode submits the previous frame, so match application metadata by ID. Keep recording or readback in direct mode unless its frame identity is verified.
+- See the [source and runnable example](https://github.com/1977744311/aiui-canvas-boost).

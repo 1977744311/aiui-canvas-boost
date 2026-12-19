@@ -1,0 +1,43 @@
+# Mono3D 四环对照
+
+同一个 480 × 352 页面轮流使用 `doubleBuffer: false`（A，rAF 中直绘）与 `doubleBuffer: true`（B，提交上一帧并将新一帧计算放到后续任务）。比较的是这两套完整调度方式，未单独拆分任务调度与离屏复制的影响。没有额外限帧，动画按经过秒数推进。
+
+| 标记 | 每帧工作量 |
+| --- | --- |
+| lines96 | 4 环，每环 24 段，原生 Canvas 描边 |
+| lines384 | 同一轨迹，每环 96 段 |
+| mesh1536 | 1,536 个三角形，Wasm 1× 采样，复制 RGBA 到 ImageData |
+| mesh6144 | 6,144 个三角形，同一像素输出路径 |
+
+这些负载来自 [AIUI Mono3D 的 a95d2ad](https://github.com/EasonZhu1997/AIUI-Mono3D/tree/a95d2ad5d56d5a3ceb6889b009bc357aca6fb715)。[原始文件](mono3d) 包含两个绘制入口、三个库文件、Wasm 和 [MIT 许可](mono3d/LICENSE)，逐字节原样保留。[校验清单](mono3d.sha256) 可离线检查。接入与计时由本项目提供，未使用上游测试页的固定 30 Hz 调度器，也未采用上游报告的成绩。
+
+## 跑一轮
+
+```sh
+npm run bench
+aix check dist/bench
+aix pack dist/bench -o dist/bench.aix
+```
+
+1. 用自己的 AIUI 调试环境打开 `dist/bench`，确认出现 Canvas Lab 和 ABBA。等待时可以滑动或按上下键切换方向。轻点或按 Enter 开始。
+2. 每种负载按 ABBA 顺序运行四段，每段 12 秒，整轮约 3 分 20 秒。保持前台，切到后台会中止。结束后再轻点会按 BAAB 复测，负载顺序同时反转。页面末组的 FPS 只统计应用提交。
+3. 如需记录系统合成时序，在轻点前先开下面的采集器。两轮分别保存。用命令行看到第一轮结束后再开始第二轮。关闭其他采样工具、投屏和录屏。
+
+```sh
+python3 benchmarks/capture.py --serial "$SERIAL" --out dist/abba.json
+python3 benchmarks/capture.py --serial "$SERIAL" --out dist/baab.json
+```
+
+采集器需要 Python 3.10+、ADB、已授权的目标设备和 Android 12+ 的 Perfetto FrameTimeline 数据源。限定目标宿主 `com.rokid.os.sprite.assistserver`。程序只读取 Ink 基准标记和合成时序，不负责安装或点击。它把跟踪保留在内存中，输出只有测试组合与相对间隔。设备不支持、时钟漂移、切屏、缺帧段、路径回退或进程更换都会让本轮无效。
+
+## 读数据
+
+每段取开始后 [2, 10) 秒，保留应用与系统各自的相邻时间差。`appGapsUs` 单位为微秒。`appFrames` 是该窗口内应用间隔数量，`appNs` 是这些间隔的总纳秒数。`gapsNs` 为主缓冲图层关联的实际 DisplayFrame 完成时间间隔。按令牌去重，丢弃的缓冲不会增加帧数。不同阶段之间不跨段连线。
+
+应用先后提交的帧数和系统完成合成的帧数可能不同。录制文件时间戳和肉眼看到的更新也各有含义。用 [FrameTimeline](https://perfetto.dev/docs/data-sources/frametimeline) 复核显示完成时刻。在每个设备上分别看结果。
+
+```sh
+node scripts/compare.mjs dist/abba.json dist/baab.json
+```
+
+在模拟器中可执行 [InkLab 场景](../tests/inklab/mono3d.mjs)。将它复制到生成目录下的 `e2e/scenarios/` 后，运行 `inklab-e2e dist/bench --scenario mono3d --scenario-timeout 290000 --no-video`。模拟器截图用于验收画面与顺序，不能替代眼镜性能数据。

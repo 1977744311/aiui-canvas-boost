@@ -1,0 +1,48 @@
+# 接入 Canvas 2D
+
+[首页](../README.md) · [完整页面](../examples/demo/pages/index/index.ink) · [源代码](../canvas-boost.js)
+
+## 接口
+
+`createRenderer(options)` 在已有页面画布上建立一个渲染循环。先在 `onReady` 里通过 [wx.createCanvasContext](https://open.rokid.com/aiui/tutorials/interface/draw-on-canvas?lang=en-US&version=0.21.0) 拿到 2D 上下文。一个页面上下文只交给一个循环管理。
+
+| 参数 | 行为 |
+| --- | --- |
+| `context` | 必填。已挂载的 2D 上下文，须支持 `flush()` |
+| `width`、`height` | 必填。正整数，和 Canvas 实际像素尺寸一致 |
+| `doubleBuffer` | 默认 `true`。设为 `false` 使用直绘 |
+| `fps` | 可选上限，1 到 240，默认跟随显示回调。延迟时跳过错过的时间点 |
+| `onSubmit(nowMs, frameId)` | 页面提交返回后调用。可配对保存元数据，不能当作系统呈现时间 |
+| `host` | 可选适配器。提供 `now()` 毫秒时钟、定时器与取消、rAF 与取消、`createCanvas(w, h)`。测试中可用可控时钟 |
+
+| 方法 | 行为 |
+| --- | --- |
+| `start(draw)` | 每实例一次。`draw(ctx, dt, seconds, frameId)` 按整帧同步绘制。第一帧 `dt=0`，编号从 1 开始 |
+| `requestImmediate()` | 运行中使下一次绘制跳过限帧和队列，合并同一间隔的多次请求 |
+| `pause()` | 取消待执行任务，丢弃尚未提交给页面的画面，保留离屏画布 |
+| `resume()` | 恢复暂停的实例。第一帧 `dt=0`，`seconds` 排除暂停时长 |
+| `getStats()` | 返回当前实例的数据快照 |
+| `destroy()` | 停止任务并释放对页面画布、回调和缓冲区的引用。重建页面或改尺寸时创建新实例 |
+
+## 一帧在哪个时刻显示
+
+1. 双缓冲第一次绘制只向 A 录入命令。
+2. 下次显示回调提交 A 的命令，并安排一个紧随的任务。
+3. 脚本在 B 录入新命令，然后取 A 的快照贴到页面并提交。下轮对调 A 和 B。
+4. 同时最多一个待绘任务、一张待交付画面。收到紧急输入后不再把旧画面盖到新输入上。可在 `start` 后立即调用 `requestImmediate()` 直绘首帧。
+
+两张缓冲轮流使用，因此 **不能缓存第一次传入的 ctx 给后面的帧**。对绑定上下文的绘制器，按 `ctx` 建立缓存，随渲染器释放。示例见 [Mono3D 四环](../benchmarks/app/pages/index/index.ink)。
+
+- 每帧开始时库重置变换、透明度和合成方式，清空画布并开启新路径。回调有一层 `save/restore` 保护。应用自行配平额外的 `save/restore`，显式设置依赖的样式。避免依赖跨帧像素、剪裁和路径。
+- 应用负责游戏状态、物理步长、质量策略与资源加载。回调不能异步，不要在里面启新循环或 `flush`。绘制或提交回调抛出异常时循环暂停。切换场景时可暂停再恢复，避免旧画面进入新场景。
+- `frameId` 是绘制编号。双缓冲的 `onSubmit` 收到的是上一张画面的编号。截图、回放、音效和状态同步需要按编号关联。高频像素读回可能改变渲染后端，应和性能采样分开做。
+
+## 读懂诊断数据
+
+`getStats()` 提供 `state`（idle/running/paused/destroyed）、`mode`（direct/buffered）、`scheduler`（raf/timer）、`fallback`、`drawn`、`submitted`、`pending`、`discarded`、`lastSubmitMs` 和 `submitFps`。速率按至少 1 秒的提交时间窗更新，起步时为 0。暂停重置窗口。累计计数保留。`mode` 是配置实际可用的常规路径，单次紧急直绘不改变它。
+
+没有可用 rAF 时改用定时器。无法分配两个离屏上下文、缺少贴图接口或提交失败时回退直绘，`fallback` 给出原因。贴图失败时可能跳过该批画面，避免重跑含业务副作用的绘制。缓冲路径回退的结果不能归入双缓冲测试。
+
+## 如何判断是否值得保留
+
+相同内容、相同画质、相同时钟，交换测试顺序。按动画采样时刻核对手势响应、画面和隐藏后恢复。应用提交次数、系统合成帧和视频编码帧分别记录。CPU 已被软件光栅化占满或原本已接近显示上限时，多一次快照和贴图可能降低速度。参见 [四环复测步骤](../benchmarks/README.md)。
