@@ -70,7 +70,10 @@ export default {
 
 [方法、限制与间隔数据](reports/history.md) · [逐组复算](reports/results.md) · [在自己的眼镜上用 Mono3D 比较两种路径](benchmarks/README.md)
 
-[Mono3D 画面核对](reports/inklab.md)包含 Ink 0.21.1 和 0.22.0 两个运行时。各 32 对固定姿势外部截图完全一致。连续在应用内读回像素时，首轮线段有 7 对不同，第二轮全部一致。
+### 画面核对
+
+- [固定姿势真机对照](reports/mono3d.md#真机画面是否相同)中，一代 32/32 对整屏 PNG 一致，二代首轮 31/32 对一致。唯一不同的一对在系统提示消失后复拍一致，原始差异仍保留。
+- [InkLab 0.21.1 与 0.22.0](reports/inklab.md) 各 32 对外部截图一致。连续在应用内读回像素时，首轮线段有 7 对不同，第二轮全部一致。
 
 ## 使用 Skill
 

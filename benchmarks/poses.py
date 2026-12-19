@@ -67,7 +67,9 @@ def collect(serial):
                 break
             if time.monotonic() >= deadline:
                 raise ValueError(f'No expected foreground marker for pose {index}')
-        time.sleep(.2)
+        # A brief system back hint can cover the bottom of the first PNG.
+        # Wait only after confirming the first pose and recheck the window.
+        time.sleep(6.2 if index == 0 else .2)
         require_focus()
         png = subprocess.check_output(adb + ['exec-out', 'screencap', '-p'], timeout=10)
         digests.append(digest(png))

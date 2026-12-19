@@ -1,0 +1,29 @@
+{
+  "scene": "lines96",
+  "seconds": 0,
+  "width": 480,
+  "height": 380,
+  "canvasHeight": 352,
+  "originalDirectToRepeat": {
+    "count": 1405,
+    "top": 355,
+    "bottom": 368,
+    "left": 163,
+    "right": 477
+  },
+  "repeat": {
+    "direct": "15687537dc680c8d4f203b051dbb80c81ec5432f9587301dc28f47abb941386a",
+    "buffered": "15687537dc680c8d4f203b051dbb80c81ec5432f9587301dc28f47abb941386a",
+    "changed": 0
+  },
+  "hintRun": {
+    "direct": "9a7f5913e263948989c8874a0a71cd466448435d98e08a63a08f06964d978582",
+    "buffered": "9a7f5913e263948989c8874a0a71cd466448435d98e08a63a08f06964d978582",
+    "afterHint": "15687537dc680c8d4f203b051dbb80c81ec5432f9587301dc28f47abb941386a",
+    "changed": 1185,
+    "left": 163,
+    "right": 316,
+    "top": 355,
+    "bottom": 368
+  }
+}

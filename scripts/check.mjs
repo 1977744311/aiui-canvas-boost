@@ -91,4 +91,14 @@ for (const device of ['rg', 'rg2']) {
   // Preserve the actual first capture including its single system-overlay difference.
   assert.deepEqual(different, device === 'rg' ? [] : [['lines96', 0]])
 }
+const spot = JSON.parse(read('reports/data/poses-rg2-recheck.json'))
+const first = JSON.parse(read('reports/data/poses-rg2.json'))[0]
+const pngHash = name => createHash('sha256').update(bytes('docs/rg2-' + name + '.png')).digest('hex')
+assert.equal(pngHash('start'), first.direct)
+assert.equal(pngHash('steady'), spot.repeat.direct)
+assert.equal(spot.repeat.direct, spot.repeat.buffered)
+assert.equal(pngHash('hint'), spot.hintRun.buffered)
+assert.equal(spot.hintRun.buffered, spot.hintRun.direct)
+assert.equal(spot.hintRun.afterHint, spot.repeat.direct)
+assert.ok(spot.originalDirectToRepeat.top >= spot.canvasHeight && spot.hintRun.top >= spot.canvasHeight)
 console.log('OK · synchronized copies, upstream files, reports and local links')
