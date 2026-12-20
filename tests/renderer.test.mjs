@@ -56,7 +56,7 @@ function fixture(options = {}) {
     pop(frames)()
     if (drain && tasks.size) pop(tasks)()
   }
-  return { r, draw, screen, times, trace, seen, tick, frames, tasks, contexts, pop, host }
+  return { r, draw, screen, times, trace, seen, tick, frames, tasks, contexts, pop, host, advance(ms) { now += ms } }
 }
 
 test('records into B before showing A and rotates without allocating more canvases', () => {
@@ -227,4 +227,96 @@ test('validates misuse instead of silently drawing into the wrong page', () => {
   assert.throws(() => f.r.start(f.draw), /once/)
   f.r.pause()
   f.r.destroy()
+})
+
+test('update can replace a queued frame before target selection or stop the renderer', () => {
+  let updates = 0
+  const f = fixture({ update(now, dt, t) {
+    assert.equal(now, 16 * ++updates)
+    if (updates === 3) f.r.requestImmediate()
+    if (updates === 4) f.r.destroy()
+  } })
+  f.r.start(f.draw)
+  for (let i = 0; i < 4; i++) f.tick()
+  assert.deepEqual(f.seen, [1, 3])
+  assert.equal(f.times.length, 3)
+  assert.equal(f.r.getStats().discarded, 1)
+  const bad = fixture({ update: async () => {} })
+  bad.r.start(bad.draw)
+  assert.throws(() => bad.tick(), /synchronously/)
+  assert.equal(bad.r.getStats().state, 'paused')
+})
+
+test('pattern creation or fill failure switches once to drawImage on the same frame', () => {
+  for (const broken of ['createPattern', 'fillRect']) {
+    const f = fixture()
+    let failures = 0
+    f.screen[broken] = () => { failures++; throw Error('pattern unavailable') }
+    f.r.start(f.draw)
+    for (let i = 0; i <= 100; i++) f.tick()
+    assert.equal(failures, 1)
+    assert.deepEqual(f.seen, Array.from({ length: 100 }, (_, i) => i + 1))
+    assert.equal(f.r.getStats().blit, 'drawImage')
+    assert.equal(f.r.getStats().fallbackCount, 1)
+  }
+})
+
+test('a limited loop tolerates jitter but still limits fast displays and long stalls', () => {
+  for (const hz of [45, 60, 90, 120, 400]) {
+    const f = fixture({ fps: 60, doubleBuffer: false })
+    f.r.start(f.draw)
+    let last = 0
+    for (let i = 0; i < hz * 10; i++) {
+      const at = i * 1000 / hz + (hz === 60 ? (i % 41 === 0 ? 4 : 0) + Math.sin(i*.17)*.85 + Math.cos(i*4.71)*.44 : 0)
+      f.tick(at - last)
+      last = at
+    }
+    assert.equal(f.seen.length, Math.min(hz, 60)*10)
+    f.tick(700); f.tick(11)
+    assert.equal(f.seen.length, Math.min(hz, 60)*10+1)
+  }
+})
+
+test('opt-in refill prepares one frame without submitting it and races safely with pause or RAF', () => {
+  for (const action of ['refill', 'pause', 'raf', 'input', 'slow']) {
+    const f = fixture({ fps: 60, refillAfterInput: true })
+    f.r.start((...args) => { f.draw(...args); if (action === 'slow' && args[3] === 3) f.advance(11) })
+    f.tick(0); f.tick(17); f.r.requestImmediate(); f.tick(17, false)
+    assert.deepEqual(f.seen, [1,3])
+    if (action === 'slow') { assert.equal(f.tasks.size, 0); continue }
+    const late = [...f.tasks.values()][0]
+    if (action === 'pause') {
+      f.r.pause(); f.r.resume(); late()
+      assert.equal(f.times.length, 3)
+    } else if (action === 'raf') {
+      f.tick(17, false); late()
+      assert.equal(f.tasks.size, 1)
+      assert.equal(f.times.length, 3)
+    } else {
+      if (action === 'input') f.r.requestImmediate()
+      f.advance(8); f.pop(f.tasks)()
+      assert.deepEqual(f.seen, [1,3])
+      assert.equal(f.tasks.size, 0)
+      f.tick(9)
+      assert.deepEqual(f.seen, [1,3,4])
+      assert.equal(f.times.length, action === 'input' ? 4 : 5)
+    }
+    f.r.destroy()
+  }
+})
+
+test('profiling uses bounded phase samples and optional pause release discards both slots', () => {
+  const f = fixture({ profile: true, releaseOnPause: true, update: () => f.advance(2) })
+  f.r.start((...args) => { f.draw(...args); f.advance(3) })
+  for (let i = 0; i < 130; i++) f.tick()
+  const { profile } = f.r.getStats()
+  assert.equal(profile.update.meanMs, 2)
+  assert.equal(profile.draw.p95Ms, 3)
+  assert.equal(profile.submitGap.samples, 120)
+  assert.equal(profile.submitGap.maxMs, 21)
+  f.r.pause(); f.r.resume(); f.tick(5000)
+  assert.equal(f.contexts.length, 4)
+  assert.equal(f.r.getStats().profile.submitGap.maxMs, 21)
+  assert.equal(fixture().r.getStats().profile, null)
+  for (const key of ['profile','refillAfterInput','releaseOnPause','update']) assert.throws(() => fixture({[key]:1}), TypeError)
 })

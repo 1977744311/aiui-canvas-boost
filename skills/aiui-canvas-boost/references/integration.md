@@ -30,3 +30,7 @@ export default {
 - Call `requestImmediate()` after applying a tap or other discrete input. The next scheduled draw bypasses the rate cap and queue. Repeated calls coalesce. Paused loops stay paused.
 - Optional `onSubmit(nowMs, frameId)` runs after a page flush. Buffered mode submits the previous frame, so match application metadata by ID. Keep recording or readback in direct mode unless its frame identity is verified.
 - See the [source and runnable example](https://github.com/1977744311/aiui-canvas-boost).
+
+## Input and timing (0.2+)
+
+Use synchronous `update(nowMs, dt, seconds)` for state changes detected before choosing the canvas. Call `requestImmediate()` there on scene changes. Only opt into `refillAfterInput` when an extra update and draw with real elapsed time are safe. For `releaseOnPause`, release application-side context caches too. Enable `profile` to sample phase costs and page submission gaps with `getStats().profile`. Keep profiling disabled in comparative runs unless both sides use the same instrumentation.

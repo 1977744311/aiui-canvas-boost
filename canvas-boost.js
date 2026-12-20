@@ -34,6 +34,28 @@ function clean(ctx, w, h) {
   ctx.beginPath()
 }
 
+// Collect only when requested. Sorting belongs in getStats(), never in the draw path.
+function profiler() {
+  const series = { update: [], draw: [], blit: [], flush: [], submitGap: [] }
+  return {
+    add(key, ms) {
+      const samples = series[key]
+      if (samples.length === 120) samples.shift()
+      samples.push(Math.max(0, ms))
+    },
+    snapshot() {
+      const result = {}
+      for (const key of Object.keys(series)) {
+        const values = series[key].slice().sort((a, b) => a - b)
+        const n = values.length
+        result[key] = { samples: n, meanMs: n ? values.reduce((s, v) => s + v, 0) / n : 0,
+          p95Ms: values[Math.ceil(n * .95) - 1] || 0, maxMs: values[n - 1] || 0 }
+      }
+      return result
+    }
+  }
+}
+
 /**
  * @param {object} options
  * @param {object} options.context Page context from wx.createCanvasContext(id)
@@ -41,18 +63,28 @@ function clean(ctx, w, h) {
  * @param {number} options.height Canvas height in pixels
  * @param {boolean} [options.doubleBuffer=true] Rotate two script-owned canvases
  * @param {number} [options.fps] Optional maximum rate. Omit to follow the display.
+ * @param {Function} [options.update] Synchronous (nowMs, dt, seconds) before choosing a target.
+ * @param {boolean} [options.refillAfterInput=false] Allow one extra preparation after urgent input.
+ * @param {boolean} [options.releaseOnPause=false] Drop owned offscreen contexts when paused.
+ * @param {boolean} [options.profile=false] Collect recent CPU and submission timings.
  * @param {Function} [options.onSubmit] (nowMs, frameId) after the page flush returns
  * @param {object} [options.host] Optional clock, scheduling and Canvas adapter
  */
 export function createRenderer(options = {}) {
-  let { context: screen, width, height, doubleBuffer = true, fps, onSubmit, host = platform() } = options
+  let { context: screen, width, height, doubleBuffer = true, fps, update, onSubmit, host = platform(),
+    refillAfterInput = false, releaseOnPause = false, profile = false } = options
   if (!screen || typeof screen.flush !== 'function') throw new TypeError('Use a mounted 2D context with flush()')
   if (![width, height].every(n => Number.isSafeInteger(n) && n > 0)) throw new RangeError('Invalid canvas dimensions')
   if (fps !== undefined && (!Number.isFinite(fps) || fps < 1 || fps > 240)) throw new RangeError('Expected 1–240 FPS')
   if (typeof doubleBuffer !== 'boolean') throw new TypeError('doubleBuffer must be boolean')
+  if ([refillAfterInput, releaseOnPause, profile].some(v => typeof v !== 'boolean')) throw new TypeError('Expected boolean option')
+  if (update != null && typeof update !== 'function') throw new TypeError('Invalid update')
   if (onSubmit != null && typeof onSubmit !== 'function') throw new TypeError('Invalid onSubmit')
   const period = fps === undefined ? 0 : 1000 / fps
-  const tolerance = Math.min(1, period * 0.08)
+  // Keep the target phase through an early wakeup. Never catch up after a stall.
+  const tolerance = Math.min(6, period * .36)
+  const meter = profile ? profiler() : null
+  let refillTask = null, lastTick = null, cadence = 0, resetPhase = false, noPattern = false, fallbackCount = 0
   let synced = typeof host.requestAnimationFrame === 'function' && typeof host.cancelAnimationFrame === 'function'
   let state = 'idle', generation = 0, draw = null, raf = null, job = null
   let buffers = null, queued = null, index = 0, urgent = false, fallback = null
@@ -65,6 +97,7 @@ export function createRenderer(options = {}) {
   }
 
   function disable(reason) {
+    fallbackCount++
     discard()
     buffers = null
     fallback = reason
@@ -87,9 +120,12 @@ export function createRenderer(options = {}) {
       else host.clearTimeout(raf)
     }
     if (job !== null) host.clearTimeout(job)
-    raf = job = null
+    raf = job = refillTask = null
     discard()
     urgent = false
+    lastTick = null
+    resetPhase = false
+    cadence = 0
     due = lastDraw = lastSubmit = sampleStart = null
     sampleCount = submitFps = 0
   }
@@ -98,17 +134,19 @@ export function createRenderer(options = {}) {
     if (state !== 'running') return
     state = 'paused'
     cancel()
+    if (releaseOnPause) buffers = null
   }
 
   function destroy() {
     if (state === 'destroyed') return
     state = 'destroyed'
     cancel()
-    buffers = draw = onSubmit = screen = host = null
+    buffers = draw = update = onSubmit = screen = host = null
   }
 
   function count(id) {
     const now = host.now()
+    if (meter && lastSubmit !== null) meter.add('submitGap', now - lastSubmit)
     if (sampleStart === null) sampleStart = now
     else sampleCount++
     const span = now - sampleStart
@@ -122,21 +160,40 @@ export function createRenderer(options = {}) {
     if (onSubmit) onSubmit(now, id)
   }
 
+  function flushScreen() {
+    const start = meter && host.now()
+    screen.flush()
+    if (meter) meter.add('flush', host.now() - start)
+  }
+
   // Snapshot as late as possible, after recording the next frame.
   function present(prev) {
-    let pattern
-    if (typeof screen.createPattern === 'function') {
-      try { pattern = screen.createPattern(prev.canvas, 'no-repeat') } catch { /* drawImage below */ }
-    }
+    const start = meter && host.now()
     screen.save()
     try {
       clean(screen, width, height)
-      if (pattern) {
-        screen.fillStyle = pattern
-        screen.fillRect(0, 0, width, height)
-      } else screen.drawImage(prev.canvas, 0, 0)
+      let copied = false
+      if (!noPattern && typeof screen.createPattern === 'function') {
+        try {
+          const pattern = screen.createPattern(prev.canvas, 'no-repeat')
+          if (pattern) {
+            screen.fillStyle = pattern
+            screen.fillRect(0, 0, width, height)
+            copied = true
+          }
+        } catch {
+          // A failed fill may have written part of the screen. Do not replay draw().
+          clean(screen, width, height)
+        }
+        if (!copied) { noPattern = true; fallbackCount++ }
+      }
+      if (!copied) {
+        screen.fillStyle = '#fff'
+        screen.drawImage(prev.canvas, 0, 0)
+      }
     } finally { screen.restore() }
-    screen.flush()
+    if (meter) meter.add('blit', host.now() - start)
+    flushScreen()
   }
 
   function paint(ticket) {
@@ -144,12 +201,20 @@ export function createRenderer(options = {}) {
     const dt = lastDraw === null ? 0 : Math.max(0, (now - lastDraw) / 1000)
     lastDraw = now
     elapsed += dt
+    if (update) {
+      const value = update(now, dt, elapsed)
+      if (value && typeof value.then === 'function') throw new TypeError('Update synchronously')
+      if (ticket !== generation) return
+      if (meter) meter.add('update', host.now() - now)
+    }
     const direct = urgent || !buffers
+    const refill = refillAfterInput && urgent && queued && synced && cadence > 0
     urgent = false
     if (direct) discard()
     const target = direct ? null : buffers[index]
     const ctx = direct ? screen : target.ctx
     const id = ++drawn
+    const start = meter && host.now()
     ctx.save()
     try {
       clean(ctx, width, height)
@@ -157,9 +222,26 @@ export function createRenderer(options = {}) {
       if (result && typeof result.then === 'function') throw new TypeError('Draw synchronously')
     } finally { ctx.restore() }
     if (ticket !== generation) { discarded++; return }
+    if (meter) meter.add('draw', host.now() - start)
     if (direct) {
-      screen.flush()
+      flushScreen()
       count(id)
+      // Opt-in: preparing one more frame also calls update and draw again.
+      if (refill && ticket === generation && !urgent && job === null) {
+        const budget = Math.min(cadence, period || cadence)
+        const spent = host.now() - now
+        if (spent < budget * .6) {
+          try {
+            const task = {}
+            job = host.setTimeout(() => {
+              if (ticket !== generation || refillTask !== task) return
+              job = refillTask = null
+              if (!urgent && host.now() < now + budget * .9) run(ticket)
+            }, Math.max(0, budget / 2 - spent))
+            refillTask = task
+          } catch { /* Regular refresh will refill the queue. */ }
+        }
+      }
       return
     }
     const prev = queued
@@ -200,11 +282,21 @@ export function createRenderer(options = {}) {
     raf = null
     // Queue at most one task. A busy device never accumulates catch-up draws.
     schedule(ticket)
-    if (job !== null) return
     const now = host.now()
+    if (period || refillAfterInput) {
+      cadence = lastTick === null ? 0 : Math.min(34, Math.max(0, now - lastTick))
+      lastTick = now
+    }
+    if (refillTask) {
+      host.clearTimeout(job)
+      job = refillTask = null
+    }
+    if (job !== null) return
     if (period && !urgent) {
-      if (due !== null && now + tolerance < due) return
-      if (due === null || now - due >= period) due = now
+      const early = resetPhase ? 0 : Math.min(tolerance, Math.max(.001, cadence - period * .35))
+      if (due !== null && now + early < due) return
+      resetPhase = due !== null && now - due >= period
+      if (due === null || resetPhase) due = now
       due += period
     }
     if (urgent || !buffers) return run(ticket)
@@ -239,7 +331,9 @@ export function createRenderer(options = {}) {
     return {
       state, mode: buffers ? 'buffered' : 'direct', fallback,
       scheduler: synced ? 'raf' : 'timer', drawn, submitted, discarded,
-      pending: queued ? 1 : 0, submitFps, lastSubmitMs: lastSubmit
+      pending: queued ? 1 : 0, submitFps, lastSubmitMs: lastSubmit, fallbackCount,
+      blit: !buffers ? null : noPattern || !screen.createPattern ? 'drawImage' : 'pattern',
+      profile: meter ? meter.snapshot() : null
     }
   }
 
