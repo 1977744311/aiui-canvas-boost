@@ -34,3 +34,5 @@ export default {
 ## Input and timing (0.2+)
 
 Use synchronous `update(nowMs, dt, seconds)` for state changes detected before choosing the canvas. Call `requestImmediate()` there on scene changes. Only opt into `refillAfterInput` when an extra update and draw with real elapsed time are safe. For `releaseOnPause`, release application-side context caches too. Enable `profile` to sample phase costs and page submission gaps with `getStats().profile`. Keep profiling disabled in comparative runs unless both sides use the same instrumentation.
+
+Pass `--layers` to install `canvas-layers.js` for explicit static content. Use `createLayer({width,height,pool})`, draw a pure synchronous background with `layer.draw(ctx,key,paint)`, and draw dynamic items on top. Change keys on data, size, style or theme changes. Prewarm outside the draw callback. Destroy layers and shared pools on unload.

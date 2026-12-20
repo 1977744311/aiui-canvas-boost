@@ -4,8 +4,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 
 const args = process.argv.slice(2)
-if (args.length !== 1 || args[0].startsWith('-')) {
-  console.error('Usage: node install.mjs <app/lib-directory>')
+const extras = args.slice(1)
+if (!args.length || args[0].startsWith('-') || extras.some(x => !['--layers'].includes(x))) {
+  console.error('Usage: node install.mjs <app/lib-directory> [--layers]')
   process.exitCode = 2
 } else {
   const target = resolve(args[0])
@@ -13,6 +14,7 @@ if (args.length !== 1 || args[0].startsWith('-')) {
     ['canvas-boost.js', '../assets/canvas-boost.js'],
     ['canvas-boost.LICENSE', '../LICENSE']
   ]
+  if (extras.includes('--layers')) files.push(['canvas-layers.js', '../assets/canvas-layers.js'])
   const pending = []
   for (const [name, source] of files) {
     const bytes = await readFile(new URL(source, import.meta.url))

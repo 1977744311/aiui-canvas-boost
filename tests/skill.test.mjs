@@ -30,3 +30,11 @@ test('the demo runs the public library', () => {
     assert.equal(read(join(root, 'examples/demo', file)), read(join(root, file)))
   }
 })
+
+test('optional layer module is explicitly installed and synchronized', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'canvas layers '))
+  t.after(() => rmSync(dir, {recursive:true, force:true}))
+  const result = spawnSync(process.execPath, [join(skill,'scripts/install.mjs'),dir,'--layers'])
+  assert.equal(result.status,0)
+  assert.equal(read(join(dir,'canvas-layers.js')),read(join(root,'canvas-layers.js')))
+})

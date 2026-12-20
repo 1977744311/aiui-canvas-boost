@@ -1,12 +1,12 @@
 {
   "name": "aiui-canvas-boost",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Frame scheduling and double buffering for Rokid AIUI Canvas 2D.",
   "license": "MIT",
   "repository": "https://github.com/1977744311/aiui-canvas-boost.git",
-  "exports": "./canvas-boost.js",
+  "exports": { ".": "./canvas-boost.js", "./layers": "./canvas-layers.js" },
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test tests/*.test.mjs",

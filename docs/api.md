@@ -61,3 +61,25 @@
 `update` 和 `draw` 的时间增量单位是秒。请勿按调用次数计分、推进物理步长或重复消费输入。限帧保留目标时间线，允许少量早到的刷新回调，长停顿后不补画。创建或填充快照失败后，当前实例会尝试用 `drawImage` 贴同一帧。两种方式都失败才回退直绘。
 
 `getStats().blit` 返回 `pattern`、`drawImage` 或 `null`，`fallbackCount` 记录贴图路径降级和双缓冲停用次数。性能采样分为 `update`、`draw`、`blit`、`flush` 和 `submitGap`。最后一项是页面提交间隔，暂停时断开。各阶段的 `samples`、`meanMs`、`p95Ms`、`maxMs` 均为脚本侧测量，不能推断显示帧率。
+
+## v0.3.0 · 可选静态图层
+
+按需复制 [canvas-layers.js](../canvas-layers.js)，或给 Skill 安装命令追加 `--layers`。将不变的像素画进独立图层，依然在每次回调里合成完整画面。
+
+```js
+import { createCanvasPool, createLayer } from '../../lib/canvas-layers.js'
+
+const pool = createCanvasPool({ maxCanvases: 4, maxPixels: 480 * 352 * 3 })
+const grid = createLayer({ width: 480, height: 352, pool })
+const paint = ctx => drawDial(ctx) // 只画表盘，不改变应用状态
+grid.prewarm('dark', paint).catch(console.error) // 可选，适合在进入页面前调用
+loop.start((ctx, dt, seconds) => {
+  grid.draw(ctx, 'dark', paint)
+  drawHand(ctx, seconds)
+})
+// 页面卸载时先 loop.destroy()，再 pool.destroy()
+```
+
+- `draw(ctx, key, paint)` 按 `Object.is` 比较当前键，相同则复用。仅保留最近一版。颜色、文字、缩放或数据改变时换键，或调用 `invalidate()`。回调在图层原点绘制，保持同步、无副作用、自己配平绘图状态。缺少能力、容量不足或贴图失败时可直接调用原画法，返回 `false`。应用异常照常抛出。
+- `prewarm(key, paint)` 排队异步准备，逐项执行，绘制后让出脚本再尝试转位图。返回 Promise，成功保留画布或位图为 `true`，取消或不可用为 `false`。已发起的读取完成前不回收画布，过期结果会关闭。不要在绘制回调里等待。
+- 池默认最多 8 项、合计 675,840 像素（含空闲画布和常驻位图），按尺寸复用。位图转换过程可能短暂占用额外内存。可传 `createCanvas(w,h)`、`toBitmap(canvas)`、`deferMs`（默认 6）。图层可单独 `destroy()`，共用池由应用在卸载时 `destroy()`。图层和池均可调用 `getStats()` 查看命中、构建或占用情况。
