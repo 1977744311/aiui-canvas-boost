@@ -6,10 +6,21 @@ import { createLayer } from './canvas-layers.js'
 import { createLineBatch } from './canvas-lines.js'
 import { tubeOrbit } from './mono3d/examples/tubes.js'
 
+export const stress = false
 export const scenes = ['input','dial','lines','early','mixed','rings']
 export const versions = ['0.2.0','0.3.0','0.4.0','0.4.0','0.4.0','0.4.0']
 const TAU = Math.PI * 2
 function dial(ctx) {
+  if (stress) {
+    // 64 × 32 cells. No compositing tricks or resolution changes between arms.
+    for (let j=0;j<32;j++) {
+      for (let i=0;i<64;i++) {
+        ctx.fillStyle = (i+j)%7===0 ? '#245940' : '#153929'
+        ctx.fillRect(16+7*i,16+10*j,4,6)
+      }
+    }
+    return
+  }
   for (let i = 0; i < 180; i++) {
     const a = i * TAU / 180
     const inner = i % 5 ? 146 : 135
@@ -41,11 +52,11 @@ function plain(ctx,points) {
 
 export function workload(name, arm, trace) {
   const next = arm === 'B'
-  const version = next ? versions[scenes.indexOf(name)] : '0.1.0'
+  const version = next ? (stress ? '0.4.0' : versions[scenes.indexOf(name)]) : '0.1.0'
   const factory = !next ? baseline : version === '0.4.0' ? latest : scheduler
   const mixed = name === 'mixed', input = name === 'input'
   const layer = next && (name === 'dial' || mixed) ?
-    (mixed ? createLayer : layer3)({width:480,height:352}) : null
+    (mixed || stress ? createLayer : layer3)({width:480,height:352}) : null
   const batch = next && (name === 'lines' || mixed) ? createLineBatch({trace}) : null
   const points = new Float64Array(128*4)
   const painters = new Map()
@@ -57,7 +68,7 @@ export function workload(name, arm, trace) {
   }
   function draw(ctx,dt,t,id,checkpoint) {
     if (name === 'rings') {
-      if (!painters.has(ctx)) painters.set(ctx,tubeOrbit(ctx,24))
+      if (!painters.has(ctx)) painters.set(ctx,tubeOrbit(ctx,stress ? 96 : 24))
       return painters.get(ctx)(t,.05*Math.sin(1.4*t))
     }
     if (input) {
@@ -72,13 +83,14 @@ export function workload(name, arm, trace) {
     else if (name==='dial' || mixed) dial(ctx)
     if (name==='dial') return pointer(ctx,t)
     ctx.lineWidth = 1
-    for (let row=0;row<4;row++) {
+    const rows = stress ? 32 : 4
+    for (let row=0;row<rows;row++) {
       for(let i=0;i<128;i++) {
         const j = i * 4, x = 49+i*3
-        const y = 85 + row*60 + 18*Math.sin(i*.12 + t*2 + row)
+        const y = (stress ? 17 + row*10 : 85 + row*60) + (stress ? 5 : 18)*Math.sin(i*.12 + t*2 + row)
         points[j]=x; points[j+1]=y; points[j+2]=x+1; points[j+3]=y+10
       }
-      if (checkpoint && (row===0 || row===2)) checkpoint()
+      if (checkpoint && (row===0 || row===rows/2 || (stress && row===24))) checkpoint()
       ctx.strokeStyle = row%2 ? '#51cb85' : '#83ff91'
       if (batch) batch.stroke(ctx,points)
       else plain(ctx,points)

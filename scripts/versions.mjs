@@ -5,7 +5,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
-const target = resolve(process.argv[2] || 'dist/versions')
+const args = process.argv.slice(2)
+const stress = args.includes('--stress')
+const target = resolve(args.find(x => x !== '--stress') || (stress ? 'dist/stress' : 'dist/versions'))
 function frozen(tag, path, hash) {
   const source = execFileSync('git', ['show', tag + ':' + path], {cwd:root})
   if (createHash('sha256').update(source).digest('hex') !== hash) throw Error('Incorrect source at ' + tag + ':' + path)
@@ -31,6 +33,7 @@ for (const line of readFileSync(join(root,'benchmarks/mono3d.sha256'),'utf8').tr
   if (createHash('sha256').update(value).digest('hex') !== hash) throw Error(path)
   files['mono3d/'+path] = value
 }
+if (stress) files['workload.js'] = files['workload.js'].toString().replace('const stress = false','const stress = true')
 const app = JSON.parse(readFileSync(join(root,'benchmarks/app/app.json')))
 app.agentName = app.window.navigationBarTitleText = 'Boost Lab'
 app.agentDesc = '对照相同场景在各版 Canvas Boost 上的帧率和画面。'

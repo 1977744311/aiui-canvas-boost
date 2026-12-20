@@ -1,13 +1,31 @@
 <script def>{"navigationBarTitleText":"Boost Lab"}</script>
 <script setup>
 import wx from 'wx'
-import { workload, scenes } from '../../workload.js'
+import { createRenderer } from '../../canvas-boost.js'
+import { workload, scenes, stress } from '../../workload.js'
 
 const now = () => performance.now()
 export default {
   data: { label: 'Boost Lab' },
   onReady() {
     this.screen = wx.createCanvasContext('lab')
+    // Keep the same two offscreen surfaces across the 24 short-lived renderers.
+    // In particular, this prevents temporary snapshot exhaustion in InkLab.
+    const pair = []
+    let slot = 0
+    this.benchHost = {
+      now, requestAnimationFrame: fn => requestAnimationFrame(fn), cancelAnimationFrame: id => cancelAnimationFrame(id),
+      setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id),
+      createCanvas(w,h) {
+        slot ^= 1
+        if (!pair[slot]) pair[slot] = new Canvas(w,h)
+        return pair[slot]
+      }
+    }
+    const probe = createRenderer({ context:this.screen,width:480,height:352,checkStrokes:true })
+    probe.start(()=>{})
+    console.info('BV_PROBE '+probe.getStats().strokeStatus)
+    probe.destroy()
     this.order = 'ABBA'
     import('../../canvas-trace.ts').then(m => { this.trace = m.traceSegments }).catch(() => {}).then(() => {
       this.loaded = true
@@ -58,7 +76,7 @@ export default {
       if (this.work !== work) return
       if (!ok) return this.abort('warm')
       let n=0, first=0, last=0, inputs=0, done=false
-      const loop = this.loop = work.factory({ ...work.options, context:this.screen, onSubmit:(time,id)=>{
+      const loop = this.loop = work.factory({ ...work.options, host:this.benchHost, context:this.screen, onSubmit:(time,id)=>{
         const us = Math.round((time-start)*1000)
         if (us>=1000000 && us<5000000) {
           if (!n) first=us
@@ -68,7 +86,7 @@ export default {
         if (us<6000000 || done) return
         done=true
         const s=loop.getStats()
-        const row={i,name,arm,version:work.version,n,first,last,inputs,
+        const row={i,name,arm,version:work.version,stress,n,first,last,inputs,
           mode:s.mode,scheduler:s.scheduler,fallback:s.fallback,early:s.earlySubmits||0,...work.stats()}
         console.info('BV_END ' + JSON.stringify(row))
         this.cleanup()
@@ -77,7 +95,7 @@ export default {
       console.info('BV_START ' + [i,name,arm].join(' '))
       const start=now()
       loop.start(work.draw)
-      if (name==='input') this.pulse=setInterval(()=>{inputs++;loop.requestImmediate()},250)
+      if (name==='input') this.pulse=setInterval(()=>{inputs++;loop.requestImmediate()},stress ? 125 : 250)
     }).catch(e=>this.abort(String(e)))
   },
   pose(i) {
@@ -92,10 +110,10 @@ export default {
     work.warm().then(ok=>{
       if (work!==this.work) return
       if (!ok) return this.abort('warm')
-      const loop=this.loop=work.factory({...work.options,context:this.screen,onSubmit:(_,id)=>{
+      const loop=this.loop=work.factory({...work.options,host:this.benchHost,context:this.screen,onSubmit:(_,id)=>{
         if (id!==4) return
         const s=loop.getStats()
-        if(s.fallback || s.mode!=='buffered') return this.abort('pose')
+        if(s.fallback || s.mode!=='buffered') return this.abort('pose '+JSON.stringify(s))
         loop.pause()
         this.running=false
         console.info('BV_STILL '+[n,name,arm,t].join(' '))
