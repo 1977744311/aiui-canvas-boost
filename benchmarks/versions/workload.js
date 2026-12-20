@@ -50,12 +50,12 @@ function plain(ctx,points) {
   ctx.stroke()
 }
 
-export function workload(name, arm, trace) {
+export function workload(name, arm, trace, noCache = false) {
   const next = arm === 'B'
   const version = next ? (stress ? '0.4.0' : versions[scenes.indexOf(name)]) : '0.1.0'
   const factory = !next ? baseline : version === '0.4.0' ? latest : scheduler
   const mixed = name === 'mixed', input = name === 'input'
-  const layer = next && (name === 'dial' || mixed) ?
+  const layer = !noCache && next && (name === 'dial' || mixed) ?
     (mixed || stress ? createLayer : layer3)({width:480,height:352}) : null
   const batch = next && (name === 'lines' || mixed) ? createLineBatch({trace}) : null
   const points = new Float64Array(128*4)

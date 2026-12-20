@@ -17,9 +17,9 @@
 
 | 方法 | 行为 |
 | --- | --- |
-| `start(draw)` | 每实例一次。`draw(ctx, dt, seconds, frameId)` 按整帧同步绘制。第一帧 `dt=0`，编号从 1 开始 |
+| `start(draw)` | 每实例一次。`draw(ctx, dt, seconds, frameId, presentPrevious)` 按整帧同步绘制。第一帧 `dt=0`，编号从 1 开始。第五个参数只在开启提前提交且有排队帧时提供 |
 | `requestImmediate()` | 运行中使下一次绘制跳过限帧和队列，合并同一间隔的多次请求 |
-| `pause()` | 取消待执行任务，丢弃尚未提交给页面的画面，保留离屏画布 |
+| `pause()` | 取消待执行任务，丢弃尚未提交给页面的画面。默认保留离屏画布，可通过 `releaseOnPause` 释放 |
 | `resume()` | 恢复暂停的实例。第一帧 `dt=0`，`seconds` 排除暂停时长 |
 | `getStats()` | 返回当前实例的数据快照 |
 | `destroy()` | 停止任务并释放对页面画布、回调和缓冲区的引用。重建页面或改尺寸时创建新实例 |
@@ -88,7 +88,7 @@ loop.start((ctx, dt, seconds) => {
 
 ### 提交上一帧
 
-开启 `adaptivePresent: true` 后，如果上一帧已就绪，`draw` 会收到第五个参数。可以在本帧的几个自然分界点尝试提交，例如投影结束后、描线之前。
+默认关闭。开启 `adaptivePresent: true` 后，如果上一帧已就绪，`draw` 会收到第五个参数。可以在本帧的几个自然分界点尝试提交，例如投影结束后、描线之前。[两代眼镜实测](../reports/versions.md)中，单独开启后，二代 4,096 段描线场景的合成 FPS 下降了 6.31%。建议先对照默认路径的系统合成 FPS 和慢帧，再决定是否保留。
 
 ```js
 loop.start((ctx, dt, seconds, frameId, presentPrevious) => {

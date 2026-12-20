@@ -2,7 +2,7 @@
 
 **Rokid AIUI 的通用 Canvas 2D 加速库。** 用原生 Canvas 就能接入，无需渲染引擎。画进度环、游戏精灵、实时波形或 3D 投影，都可以共用一套帧调度和双缓冲机制。
 
-一个 [JS 文件](canvas-boost.js)，零运行时依赖，[MIT 开源](LICENSE)。本地运行，无需账号或网络。
+**v0.4.0** 的[核心库](canvas-boost.js)只需一个 JS 文件，零运行时依赖，[MIT 开源](LICENSE)。本地运行，无需账号或网络。[静态图层](canvas-layers.js)和[批量描线](canvas-lines.js)按需引入。
 
 [整体架构](#整体架构) · [快速接入](#快速接入) · [接口文档](docs/api.md) · [交互示例](examples/demo) · [真机实测](#真机实测) · [AI Skill](skills/aiui-canvas-boost)
 
@@ -43,6 +43,8 @@ export default {
 
 `dt` 是帧间隔，`seconds` 是累计运行时间，单位都是秒。回调内无需再开定时器或调用 `flush()`。处理输入后调用 `requestImmediate()`，下一次绘制会丢掉排队的旧帧并直接上屏。
 
+如果页面有频繁交互、重复底图或大量线段，可以继续按需接入[输入后备帧、图层预热、批量描线和提前提交](docs/api.md)。已有页面可沿用原来的 `start(draw)`。
+
 [可独立运行的交互示例](examples/demo/pages/index/index.ink) 用原生 Canvas 2D 的椭圆和线段画出旋转圆环。轻点或按 Enter 即可切换直绘和双缓冲。
 
 <img src="docs/demo.png" width="480" alt="线框圆环动画，右上角显示双缓冲，轻点切换直绘">
@@ -70,10 +72,12 @@ export default {
 
 ## 真机实测
 
-表中为 Android 系统合成 FPS。**整版优化**比较原版与优化测试版，包含多项改动，无法单独归因于 Boost。**交帧对照**固定绘制内容，比较直绘与双缓冲。点击项目名可查看完整报告。
+表中为 Android 系统合成 FPS。**版本对照**在两边都开双缓冲，按场景启用新版功能。**整版优化**包含多项应用改动，无法单独归因于 Boost。**交帧对照**只切换直绘与双缓冲。点击项目名可查看完整报告。
 
 | 项目与场景 | 对比范围 | 一代 RG | 二代 RG |
 | --- | --- | ---: | ---: |
+| [Boost](reports/versions.md) · 2,048 格静态底图 | v0.1.0 → v0.4.0 | 40.50 → **59.57** | 42.48 → **59.64** |
+| [Boost](reports/versions.md) · 底图与 4,096 段动态线条 | v0.1.0 → v0.4.0 | 22.93 → **35.07** | 26.21 → **42.06** |
 | [整活派对](reports/apps.md) · 17 款游戏，全彩稳定期 | 整版优化 | 23.25 → **59.32** | 19.89 → **59.59** |
 | [整活派对](reports/apps.md) · 全彩 24 项，含切页和加载 | 整版优化 | 23.06 → **58.68** | 19.29 → **59.34** |
 | [看穿](reports/apps.md#看穿的机械结构线稿) · 首页和 50 个机构 | 整版优化 | 18.69 → **55.40** | 18.24 → **57.30** |
@@ -83,7 +87,9 @@ export default {
 | [Mono3D](reports/mono3d.md) · 四环动画，Canvas 96 段 | 交帧对照 | 29.93 → **58.95** | 29.82 → **59.66** |
 | [Mono3D](reports/mono3d.md) · 四环动画，Wasm 6,144 面 | 交帧对照 | 13.76 → **16.57** | 18.50 → **22.27** |
 
-《整活派对》使用 Boost 本地适配版，《看穿》自行实现了双缓冲队列，《出招吧！》记录的是早期实现。Mono3D 使用本库，仅切换 `doubleBuffer`。
+[两代眼镜版本实测](reports/versions.md)还覆盖了输入、单独描线、提前提交和四环对照。每 250 ms 请求一次直绘时，升级到 v0.2.0 后两代的 P95 帧间隔都从约 50 ms 降至约 33 ms。在二代上单独提前提交 4,096 段描线时，合成 FPS 下降 6.31%，该选项默认关闭。
+
+《整活派对》使用 Boost 本地适配版，《看穿》自行实现了双缓冲队列，《出招吧！》记录的是早期实现。表中的两项 Mono3D 交帧对照仅切换 `doubleBuffer`。
 
 [应用数据 CSV](reports/data/apps.csv) · [逐组复算](reports/results.md) · [真机画面核对](reports/mono3d.md#真机画面是否相同) · [InkLab 核对](reports/inklab.md) · [复测工程](benchmarks/README.md)
 
@@ -107,6 +113,7 @@ Node.js 22+，核心测试与数据复算无需安装 npm 依赖。
 npm test
 npm run check
 npm run report
+npm run report:versions  # 复算两代眼镜各版本对照
 python3 -B tests/capture_test.py  # 可选，检查 Android 采集器
 npm run demo      # 生成 dist/demo
 npm run bench     # 生成 dist/bench，含四环对照

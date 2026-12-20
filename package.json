@@ -16,6 +16,7 @@
     "pixels": "node scripts/prepare.mjs pixels",
     "poses": "node scripts/prepare.mjs poses",
     "report": "node scripts/report.mjs",
+    "report:versions": "node scripts/version-report.mjs",
     "check": "node scripts/check.mjs"
   }
 }

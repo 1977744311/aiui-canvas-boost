@@ -24,7 +24,39 @@ def parse(line, pid):
     return int(m[1])*10**9 + int((m[2]+'000000000')[:9]), m[4], m[5].strip()
 
 
+def reconcile(events, replay):
+    """Use logcat's retained copy only when every streamed marker corroborates it."""
+    count = 2 + len(SCENES) * 4 * 2
+    if not events or events[0][1] != 'BEGIN' or events[-1][1] != 'DONE':
+        raise ValueError('Missing run boundaries')
+    if len(events) == count:
+        return events
+    if len(events) > count:
+        raise ValueError('Extra markers')
+
+    def matches(a, b):
+        return a[1:] == b[1:] and abs(a[0] - b[0]) <= 10000000
+
+    starts = [i for i, event in enumerate(replay) if matches(event, events[0])]
+    if len(starts) != 1:
+        raise ValueError('Ambiguous replay')
+    saved = replay[starts[0]:starts[0]+count]
+    if len(saved) != count or not matches(events[-1], saved[-1]):
+        raise ValueError('Incomplete replay')
+    pos = 0
+    for event in events:
+        while pos < len(saved) and not matches(event, saved[pos]):
+            pos += 1
+        if pos == len(saved):
+            raise ValueError('Stream and retained markers disagree')
+        pos += 1
+    print('Reconciled', len(saved)-len(events), 'missing stream markers from this run')
+    return saved
+
+
 def measurements(events, trace):
+    if not events or any(b[0] <= a[0] for a, b in zip(events, events[1:])):
+        raise ValueError('Invalid marker order')
     order = events[0][2]
     if order not in ('ABBA','BAAB') or events[0][1] != 'BEGIN' or events[-1][1:] != ('DONE',order):
         raise ValueError('Incomplete version run')
@@ -47,15 +79,23 @@ def measurements(events, trace):
             raise ValueError(f'Invalid path at stage {i}')
         if not 1000000 <= data['first'] <= 1500000 or not 4500000 <= data['last'] < 5000000 or data['n'] < 3:
             raise ValueError('Invalid submit window')
-        if scene == 'input' and data['inputs'] < 20:
+        if rows and rows[0]['stress'] != bool(data.get('stress')):
+            raise ValueError('Workload changed')
+        if scene == 'input' and data['inputs'] < (40 if data.get('stress') else 20):
             raise ValueError('Missing input pulses')
         if arm == 'B':
-            if scene in ('dial','mixed') and (not data['layer']['hits'] or data['layer']['bypasses']):
-                raise ValueError('Layer bypass')
+            if scene == 'input' and not data['updates']:
+                raise ValueError('Update inactive')
+            if scene in ('dial','mixed'):
+                layer = data['layer']
+                if not layer['hits'] or layer['bypasses'] or not layer['bitmap'] or layer['builds'] != 1:
+                    raise ValueError('Layer bypass')
             if scene in ('early','mixed') and not data['early']:
                 raise ValueError('Checkpoint inactive')
-            if scene in ('lines','mixed') and (not data['batch']['fast'] or data['batch']['plain']):
-                raise ValueError('Compiler inactive')
+            if scene in ('lines','mixed'):
+                batch = data['batch']
+                if not batch['fast'] or batch['plain'] or batch['failures'] or not batch['enabled']:
+                    raise ValueError('Compiler inactive')
         gaps = window(trace, start+10**9, start+5*10**9)
         rows.append(dict(stress=bool(data.get('stress')),run=order,scene=scene,arm=arm,version=version,appFrames=data['n']-1,
                          appNs=(data['last']-data['first'])*1000,gapsNs=gaps,
@@ -80,8 +120,8 @@ def capture(serial, debug=None):
         raw=run(*log,'-d','-t','4500','-s','Ink:I')
         return [v for line in raw.splitlines() if (v:=parse(line,pid))]
     history=markers()
-    if not history or history[-1][1]!='READY':
-        raise ValueError('Open Boost Lab and wait for BV_READY')
+    if not history or history[-1][1]!='READY' or history[-1][2] not in ('ABBA compiler','BAAB compiler'):
+        raise ValueError('Open Boost Lab and wait for BV_READY with compiler')
     events=[]
     def watch():
         for line in stream.stdout:
@@ -105,6 +145,8 @@ def capture(serial, debug=None):
             if events: break
             time.sleep(.05)
         if not events: raise ValueError('Missing BV_BEGIN')
+        if events[0][2] != history[-1][2].split()[0]:
+            raise ValueError('Unexpected run order')
         print('Recording',events[0][2],flush=True)
         trace=record(adb,pid,160)
         thread.join(timeout=3)
@@ -114,7 +156,7 @@ def capture(serial, debug=None):
         last=[r for r in again if r[1]=='DONE']
         if not last or last[-1][2]!=events[0][2] or abs(last[-1][0]-events[-1][0])>10000000:
             raise ValueError('Log clock changed or run interrupted')
-        return measurements(events,trace)
+        return measurements(reconcile(events,again),trace)
     finally:
         stream.terminate()
         stream.wait(timeout=5)

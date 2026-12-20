@@ -19,14 +19,15 @@ def collect(serial, folder=None):
     active=focus()
     pid=int(read('shell','pidof',HOST))
     def last():
-        log=read('logcat','-v','monotonic','-t','2000','-d','-s','Ink:I')
+        log=read('logcat','-v','monotonic','-t','250','-d','-s','Ink:I')
         events=[v for line in log.splitlines() if (v:=parse(line,pid))]
         return events[-1][1:] if events else None
     def key(code):
         if focus()!=active or int(read('shell','pidof',HOST))!=pid:
             raise ValueError('Foreground changed')
         read('shell','input','keyevent',str(code))
-    if HOST not in active or not last() or last()[0]!='READY':
+    ready = last() if HOST in active else None
+    if not ready or ready[0]!='READY':
         raise ValueError('Open idle Boost Lab first')
     results=[]
     for i in range(24):

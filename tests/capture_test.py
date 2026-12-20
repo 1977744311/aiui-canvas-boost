@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
 from frame_timeline import fields, window, decode, PENDING
 from poses import expected, digest
 from capture import measurements, SCENES, parse
+from versions import capture as versions
 from layer_times import parse_latency, layer_window, select_layer, parse_swaps
 
 
@@ -52,6 +53,36 @@ def fake_run(order='ABBA'):
             refs[token] = (ts + 1, token, 1)
             ends[token] = ts + 2
     return events + [(211_000_000_000, 'DONE', order)], (entries, refs, ends)
+
+
+class VersionCapture(unittest.TestCase):
+    def test_pid_and_fractional_marker_clock(self):
+        line = ' 427.012345  42 10 I Ink : BV_BEGIN ABBA'
+        self.assertEqual(versions.parse(line, 42), (427012345000, 'BEGIN', 'ABBA'))
+        self.assertIsNone(versions.parse(line, 43))
+        self.assertIsNone(versions.parse('other output', 42))
+
+    def test_recover_only_matching_complete_retained_run(self):
+        full = [(0, 'BEGIN', 'ABBA')]
+        full.extend((i*10**9, 'START' if i%2 else 'END', str(i)) for i in range(1, 49))
+        full.append((49*10**9, 'DONE', 'ABBA'))
+        partial = full[:46] + full[47:]
+        self.assertEqual(versions.reconcile(partial, full), full)
+        self.assertEqual(versions.reconcile(full, []), full)
+        for replay in [partial, full + full, full[1:], full[:-1],
+                       full[:5]+[(5011000000, 'START', '5')]+full[6:],
+                       full[:5]+[(5000000000, 'START', 'other')]+full[6:]]:
+            with self.assertRaises(ValueError):
+                versions.reconcile(partial, replay)
+        for stream in [[], partial[1:], partial[:-1], full[:4]+full[3:]]:
+            with self.assertRaises(ValueError):
+                versions.reconcile(stream, full)
+
+    def test_reject_incomplete_or_reordered_stream(self):
+        for bad in [[], [(1, 'BEGIN', 'ABBA'), (2, 'DONE', 'ABBA')],
+                    [(2, 'BEGIN', 'BAAB'), (1, 'DONE', 'BAAB')]]:
+            with self.assertRaises(ValueError):
+                versions.measurements(bad, None)
 
 
 class Timeline(unittest.TestCase):

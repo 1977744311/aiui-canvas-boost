@@ -52,6 +52,15 @@ for (const [app, group, label] of [
 const menu = JSON.parse(read('reports/data/menu.json'))
 const matches = JSON.parse(read('reports/data/matches.json'))
 const pair = (before, after) => [before, after].map(rows => combine(rows).fps.toFixed(2)).join(' → ')
+const versionTables = execFileSync(process.execPath, ['scripts/version-report.mjs'], { cwd: root, encoding: 'utf8' })
+assert.ok(read('reports/versions.md').includes(versionTables.trim()), 'Check version tables with npm run report:versions')
+const stressRuns = ['rg', 'rg2'].map(id => JSON.parse(read('reports/data/versions-' + id + '-stress.json')))
+for (const [scene, label] of [['dial', '2,048 格静态底图'], ['mixed', '底图与 4,096 段动态线条']]) {
+  checkRow(label, 'v0.1.0 → v0.4.0', ...stressRuns.map(rows => pair(
+    rows.filter(r => r.scene === scene && r.arm === 'A'),
+    rows.filter(r => r.scene === scene && r.arm === 'B')
+  )))
+}
 checkRow('首页轮播', '交帧对照', pair(menu.filter(r => r.run === 'rafA'), menu.filter(r => r.run === 'portA')))
 checkRow('双人对战', '整版优化', pair(matches.filter(r => r.run === 'before'), matches.filter(r => r.run !== 'before')))
 const reportText = read('reports/mono3d.md')
@@ -71,7 +80,8 @@ for (const [scene, label] of Object.entries({
   }
   if (scene === 'lines96' || scene === 'mesh6144') checkRow(label, '交帧对照', ...modes)
 }
-for (const file of ['README.md', 'docs/api.md', 'benchmarks/README.md', 'reports/apps.md', 'reports/history.md', 'reports/inklab.md', 'reports/mono3d.md',
+for (const file of ['README.md', 'docs/api.md', 'benchmarks/README.md', 'benchmarks/versions/README.md', 'reports/versions.md',
+                    'reports/apps.md', 'reports/history.md', 'reports/inklab.md', 'reports/mono3d.md',
                     'skills/aiui-canvas-boost/SKILL.md']) {
   for (const [, link] of read(file).matchAll(/\]\(([^)\s]+)\)/g)) {
     if (/^https:|^#/.test(link)) continue

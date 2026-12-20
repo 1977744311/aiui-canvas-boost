@@ -25,6 +25,8 @@ export default {
     const probe = createRenderer({ context:this.screen,width:480,height:352,checkStrokes:true })
     probe.start(()=>{})
     console.info('BV_PROBE '+probe.getStats().strokeStatus)
+    // Guard only the separate image comparison. Timing must never change paths silently.
+    this.guard = probe.getStats().strokeStatus === 'unstable'
     probe.destroy()
     this.order = 'ABBA'
     import('../../canvas-trace.ts').then(m => { this.trace = m.traceSegments }).catch(() => {}).then(() => {
@@ -106,14 +108,15 @@ export default {
     this.setData({label:''})
     const n=this.index, name=scenes[Math.floor(n/4)], arm=n%2 ? 'B':'A'
     const t=n%4<2 ? .37:2.8
-    const work=this.work=workload(name,arm,this.trace)
+    const work=this.work=workload(name,arm,this.trace,this.guard)
+    if (this.guard) work.options.doubleBuffer=false
     work.warm().then(ok=>{
       if (work!==this.work) return
       if (!ok) return this.abort('warm')
       const loop=this.loop=work.factory({...work.options,host:this.benchHost,context:this.screen,onSubmit:(_,id)=>{
         if (id!==4) return
         const s=loop.getStats()
-        if(s.fallback || s.mode!=='buffered') return this.abort('pose '+JSON.stringify(s))
+        if(s.fallback || s.mode!==(this.guard?'direct':'buffered')) return this.abort('pose '+JSON.stringify(s))
         loop.pause()
         this.running=false
         console.info('BV_STILL '+[n,name,arm,t].join(' '))

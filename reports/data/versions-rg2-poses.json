@@ -1,0 +1,74 @@
+[
+  {
+    "scene": "input",
+    "seconds": 0.37,
+    "A": "aae8a8e640fd6d4bf707d1a5529b2cf14f226e9dcae5975e44838edf5c74a4ce",
+    "B": "aae8a8e640fd6d4bf707d1a5529b2cf14f226e9dcae5975e44838edf5c74a4ce"
+  },
+  {
+    "scene": "input",
+    "seconds": 2.8,
+    "A": "937b8a46e9a218945d0d1e6c6e73e7077808aede0ecc8d507475e46143baae8d",
+    "B": "937b8a46e9a218945d0d1e6c6e73e7077808aede0ecc8d507475e46143baae8d"
+  },
+  {
+    "scene": "dial",
+    "seconds": 0.37,
+    "A": "cf352c00a759947d492ed8a03a2f34ff292a9fcb6676d54c8af4913660171682",
+    "B": "cf352c00a759947d492ed8a03a2f34ff292a9fcb6676d54c8af4913660171682"
+  },
+  {
+    "scene": "dial",
+    "seconds": 2.8,
+    "A": "907bbd5d0f2e08735f78e41bf0fcc2e509d2afef48ea3a522102dfe120f7e076",
+    "B": "907bbd5d0f2e08735f78e41bf0fcc2e509d2afef48ea3a522102dfe120f7e076"
+  },
+  {
+    "scene": "lines",
+    "seconds": 0.37,
+    "A": "098a10389fee6cbb72e47d380737a369139f7f57dd0a0ee111ed2cd6900d6dd5",
+    "B": "098a10389fee6cbb72e47d380737a369139f7f57dd0a0ee111ed2cd6900d6dd5"
+  },
+  {
+    "scene": "lines",
+    "seconds": 2.8,
+    "A": "330707a25e01746ab48f78ec142396e147f58825a0ba469bcdcc7fceb9653fad",
+    "B": "330707a25e01746ab48f78ec142396e147f58825a0ba469bcdcc7fceb9653fad"
+  },
+  {
+    "scene": "early",
+    "seconds": 0.37,
+    "A": "098a10389fee6cbb72e47d380737a369139f7f57dd0a0ee111ed2cd6900d6dd5",
+    "B": "098a10389fee6cbb72e47d380737a369139f7f57dd0a0ee111ed2cd6900d6dd5"
+  },
+  {
+    "scene": "early",
+    "seconds": 2.8,
+    "A": "330707a25e01746ab48f78ec142396e147f58825a0ba469bcdcc7fceb9653fad",
+    "B": "330707a25e01746ab48f78ec142396e147f58825a0ba469bcdcc7fceb9653fad"
+  },
+  {
+    "scene": "mixed",
+    "seconds": 0.37,
+    "A": "db0aa342953ee1e01d93835d6d22a1f23212b235f849328dedc526764e5e6c98",
+    "B": "db0aa342953ee1e01d93835d6d22a1f23212b235f849328dedc526764e5e6c98"
+  },
+  {
+    "scene": "mixed",
+    "seconds": 2.8,
+    "A": "81a3b5f6551861b44a03dee3cdbf435bf7fb6c3496c7ab2d235d16041c2ed07e",
+    "B": "81a3b5f6551861b44a03dee3cdbf435bf7fb6c3496c7ab2d235d16041c2ed07e"
+  },
+  {
+    "scene": "rings",
+    "seconds": 0.37,
+    "A": "bd06bd2a034309cb3643b5f9cdd03fbee2bb226abb2a26a7baa29a2ef241f435",
+    "B": "bd06bd2a034309cb3643b5f9cdd03fbee2bb226abb2a26a7baa29a2ef241f435"
+  },
+  {
+    "scene": "rings",
+    "seconds": 2.8,
+    "A": "85791c85dd37eb29ce9ad575976868a7836e51f4b6c6688c1f04608c58dec0e8",
+    "B": "85791c85dd37eb29ce9ad575976868a7836e51f4b6c6688c1f04608c58dec0e8"
+  }
+]
