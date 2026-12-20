@@ -5,8 +5,8 @@ import { resolve, join } from 'node:path'
 
 const args = process.argv.slice(2)
 const extras = args.slice(1)
-if (!args.length || args[0].startsWith('-') || extras.some(x => !['--layers'].includes(x))) {
-  console.error('Usage: node install.mjs <app/lib-directory> [--layers]')
+if (!args.length || args[0].startsWith('-') || extras.some(x => !['--layers', '--lines'].includes(x))) {
+  console.error('Usage: node install.mjs <app/lib-directory> [--layers] [--lines]')
   process.exitCode = 2
 } else {
   const target = resolve(args[0])
@@ -15,6 +15,7 @@ if (!args.length || args[0].startsWith('-') || extras.some(x => !['--layers'].in
     ['canvas-boost.LICENSE', '../LICENSE']
   ]
   if (extras.includes('--layers')) files.push(['canvas-layers.js', '../assets/canvas-layers.js'])
+  if (extras.includes('--lines')) files.push(['canvas-lines.js', '../assets/canvas-lines.js'], ['canvas-trace.ts', '../assets/canvas-trace.ts'])
   const pending = []
   for (const [name, source] of files) {
     const bytes = await readFile(new URL(source, import.meta.url))

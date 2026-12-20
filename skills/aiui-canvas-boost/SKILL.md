@@ -14,3 +14,5 @@ Use the bundled ES module for continuous, complete frames. Preserve the user's r
 5. Verify using [the measurement protocol](references/measurement.md). Compare equivalent output, check re-entry and rapid input. Report device, runtime, workload, both rates and unverified boundaries. If slower, prefer direct for that workload. Do not infer display FPS from submission counters.
 
 The skill does not require Studio access, a service, a specific 3D engine, or uploads. Keep project credentials, AIX bundles, system traces, and raw device identifiers out of shared reports.
+
+The default install remains a single JS module plus MIT notice. For repeated static artwork use `--layers` and for independent same-style line segments use `--lines`. See [optional features](references/integration.md) for opt-in scheduling, diagnostics and fallback rules. Compare identical content and test the actual selected path.

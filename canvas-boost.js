@@ -56,6 +56,32 @@ function profiler() {
   }
 }
 
+// Probe a disposable surface only. Some hosts change antialiasing after readback.
+function probeStrokes(host) {
+  try {
+    const ctx = host.createCanvas(16, 16).getContext('2d')
+    if (!ctx.getImageData || !ctx.flush) return 'unavailable'
+    let first
+    for (let i = 0; i < 3; i++) {
+      ctx.clearRect(0, 0, 16, 16)
+      ctx.strokeStyle = 'rgba(64,255,128,0.66)'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(.37, .78)
+      ctx.lineTo(14.34, 7.62)
+      ctx.moveTo(1.04, 5.66)
+      ctx.lineTo(5.038, 2.19)
+      ctx.stroke()
+      ctx.flush()
+      const data = ctx.getImageData(0, 0, 16, 16).data
+      if (data.length !== 1024) return 'unavailable'
+      if (!first) first = data.slice()
+      else for (let j = 0; j < data.length; j++) if (first[j] !== data[j]) return 'unstable'
+    }
+    return first.some(v => v !== 0) ? 'stable' : 'unavailable'
+  } catch { return 'unavailable' }
+}
+
 /**
  * @param {object} options
  * @param {object} options.context Page context from wx.createCanvasContext(id)
@@ -66,18 +92,20 @@ function profiler() {
  * @param {Function} [options.update] Synchronous (nowMs, dt, seconds) before choosing a target.
  * @param {boolean} [options.refillAfterInput=false] Allow one extra preparation after urgent input.
  * @param {boolean} [options.releaseOnPause=false] Drop owned offscreen contexts when paused.
+ * @param {boolean} [options.adaptivePresent=false] Enable synchronous checkpoints during draw.
+ * @param {boolean} [options.checkStrokes=false] Probe repeated antialiased strokes on a temporary canvas.
  * @param {boolean} [options.profile=false] Collect recent CPU and submission timings.
  * @param {Function} [options.onSubmit] (nowMs, frameId) after the page flush returns
  * @param {object} [options.host] Optional clock, scheduling and Canvas adapter
  */
 export function createRenderer(options = {}) {
   let { context: screen, width, height, doubleBuffer = true, fps, update, onSubmit, host = platform(),
-    refillAfterInput = false, releaseOnPause = false, profile = false } = options
+    refillAfterInput = false, releaseOnPause = false, profile = false, adaptivePresent = false, checkStrokes = false } = options
   if (!screen || typeof screen.flush !== 'function') throw new TypeError('Use a mounted 2D context with flush()')
   if (![width, height].every(n => Number.isSafeInteger(n) && n > 0)) throw new RangeError('Invalid canvas dimensions')
   if (fps !== undefined && (!Number.isFinite(fps) || fps < 1 || fps > 240)) throw new RangeError('Expected 1–240 FPS')
   if (typeof doubleBuffer !== 'boolean') throw new TypeError('doubleBuffer must be boolean')
-  if ([refillAfterInput, releaseOnPause, profile].some(v => typeof v !== 'boolean')) throw new TypeError('Expected boolean option')
+  if ([refillAfterInput, releaseOnPause, profile, adaptivePresent, checkStrokes].some(v => typeof v !== 'boolean')) throw new TypeError('Expected boolean option')
   if (update != null && typeof update !== 'function') throw new TypeError('Invalid update')
   if (onSubmit != null && typeof onSubmit !== 'function') throw new TypeError('Invalid onSubmit')
   const period = fps === undefined ? 0 : 1000 / fps
@@ -85,6 +113,7 @@ export function createRenderer(options = {}) {
   const tolerance = Math.min(6, period * .36)
   const meter = profile ? profiler() : null
   let refillTask = null, lastTick = null, cadence = 0, resetPhase = false, noPattern = false, fallbackCount = 0
+  let strokeStatus = 'skipped', flushedAt = 0, waitMs = 0, fastest = Infinity, earlySubmits = 0
   let synced = typeof host.requestAnimationFrame === 'function' && typeof host.cancelAnimationFrame === 'function'
   let state = 'idle', generation = 0, draw = null, raf = null, job = null
   let buffers = null, queued = null, index = 0, urgent = false, fallback = null
@@ -105,6 +134,10 @@ export function createRenderer(options = {}) {
 
   function allocate() {
     if (!doubleBuffer || buffers || fallback) return
+    if (checkStrokes && strokeStatus === 'skipped') {
+      strokeStatus = probeStrokes(host)
+      if (strokeStatus === 'unstable') return disable('unstable-strokes')
+    }
     try {
       if (!screen.createPattern && !screen.drawImage) return disable('no-blit')
       const a = slot(host, width, height), b = slot(host, width, height)
@@ -123,6 +156,7 @@ export function createRenderer(options = {}) {
     raf = job = refillTask = null
     discard()
     urgent = false
+    waitMs = 0
     lastTick = null
     resetPhase = false
     cadence = 0
@@ -166,9 +200,9 @@ export function createRenderer(options = {}) {
     if (meter) meter.add('flush', host.now() - start)
   }
 
-  // Snapshot as late as possible, after recording the next frame.
+  // A slow snapshot can mean the raster thread is still busy. Let later checkpoints do more work first.
   function present(prev) {
-    const start = meter && host.now()
+    const start = (meter || adaptivePresent) && host.now()
     screen.save()
     try {
       clean(screen, width, height)
@@ -192,8 +226,29 @@ export function createRenderer(options = {}) {
         screen.drawImage(prev.canvas, 0, 0)
       }
     } finally { screen.restore() }
-    if (meter) meter.add('blit', host.now() - start)
+    if (meter || adaptivePresent) {
+      const cost = host.now() - start
+      if (meter) meter.add('blit', cost)
+      if (adaptivePresent) {
+        fastest = Math.min(fastest, cost)
+        const excess = cost - fastest
+        waitMs = noPattern ? 0 : excess > 1
+          ? Math.min(period || 1000 / 60, start - flushedAt + excess)
+          : Math.max(0, waitMs - .25)
+      }
+    }
     flushScreen()
+  }
+
+  function submitPrevious(prev) {
+    try { present(prev) }
+    catch {
+      // A business callback must never run twice because a host operation failed.
+      disable('blit-failed')
+      return false
+    }
+    queued = null
+    return true
   }
 
   function paint(ticket) {
@@ -210,19 +265,33 @@ export function createRenderer(options = {}) {
     const direct = urgent || !buffers
     const refill = refillAfterInput && urgent && queued && synced && cadence > 0
     urgent = false
-    if (direct) discard()
+    if (direct) { discard(); waitMs = 0 }
     const target = direct ? null : buffers[index]
     const ctx = direct ? screen : target.ctx
     const id = ++drawn
     const start = meter && host.now()
+    const previous = queued
+    let checkpoint, inDraw = true, earlyMs = 0
+    if (adaptivePresent && previous) {
+      checkpoint = () => {
+        if (!inDraw || ticket !== generation || previous !== queued || urgent ||
+            host.now() < flushedAt + waitMs) return false
+        const at = meter && host.now()
+        if (!submitPrevious(previous)) return false
+        earlySubmits++
+        count(previous.id)
+        if (meter && ticket === generation) earlyMs = host.now() - at
+        return true
+      }
+    }
     ctx.save()
     try {
       clean(ctx, width, height)
-      const result = draw(ctx, dt, elapsed, id)
+      const result = checkpoint ? draw(ctx, dt, elapsed, id, checkpoint) : draw(ctx, dt, elapsed, id)
       if (result && typeof result.then === 'function') throw new TypeError('Draw synchronously')
-    } finally { ctx.restore() }
+    } finally { inDraw = false; ctx.restore() }
     if (ticket !== generation) { discarded++; return }
-    if (meter) meter.add('draw', host.now() - start)
+    if (meter) meter.add('draw', host.now() - start - earlyMs)
     if (direct) {
       flushScreen()
       count(id)
@@ -245,15 +314,7 @@ export function createRenderer(options = {}) {
       return
     }
     const prev = queued
-    if (prev) {
-      try { present(prev) }
-      catch {
-        // Never replay user logic to recover a failed canvas.
-        disable('blit-failed')
-        discarded++
-        return
-      }
-    }
+    if (!buffers || (prev && !submitPrevious(prev))) { discarded++; return }
     target.id = id
     queued = target
     index ^= 1
@@ -301,7 +362,7 @@ export function createRenderer(options = {}) {
     }
     if (urgent || !buffers) return run(ticket)
     if (queued) {
-      try { queued.ctx.flush() }
+      try { queued.ctx.flush(); if (adaptivePresent) flushedAt = host.now() }
       catch { disable('flush-failed'); return run(ticket) }
     }
     try { job = host.setTimeout(() => run(ticket), 0) }
@@ -333,7 +394,7 @@ export function createRenderer(options = {}) {
       scheduler: synced ? 'raf' : 'timer', drawn, submitted, discarded,
       pending: queued ? 1 : 0, submitFps, lastSubmitMs: lastSubmit, fallbackCount,
       blit: !buffers ? null : noPattern || !screen.createPattern ? 'drawImage' : 'pattern',
-      profile: meter ? meter.snapshot() : null
+      strokeStatus, earlySubmits, waitMs, profile: meter ? meter.snapshot() : null
     }
   }
 

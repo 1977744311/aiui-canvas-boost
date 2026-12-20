@@ -320,3 +320,83 @@ test('profiling uses bounded phase samples and optional pause release discards b
   assert.equal(fixture().r.getStats().profile, null)
   for (const key of ['profile','refillAfterInput','releaseOnPause','update']) assert.throws(() => fixture({[key]:1}), TypeError)
 })
+
+test('checkpoints submit the correct previous frame once, even when retained or omitted', () => {
+  const ids = [], order = []
+  const f = fixture({ adaptivePresent:true, onSubmit:(_,id)=>{ ids.push(id); order.push('submit') } })
+  let old
+  f.r.start((ctx,dt,t,id,submit) => {
+    if (old) assert.equal(old(),false)
+    if (id === 2) {
+      order.push('before')
+      assert.equal(submit(),true)
+      assert.equal(submit(),false)
+      order.push('after')
+      old = submit
+    }
+    f.draw(ctx,dt,t,id)
+  })
+  f.tick(); f.tick(); f.tick()
+  assert.deepEqual(order,['before','submit','after','submit'])
+  assert.deepEqual(ids,[1,2])
+  assert.deepEqual(f.seen,ids)
+  assert.equal(f.r.getStats().earlySubmits,1)
+  f.r.destroy()
+  assert.equal(old(),false)
+})
+
+test('expensive snapshot delays future checkpoints but never blocks end-of-draw submission', () => {
+  const f = fixture({adaptivePresent:true,profile:true})
+  let cost=2
+  const pattern=f.screen.createPattern
+  f.screen.createPattern = c=>{f.advance(cost);return pattern(c)}
+  const early=[]
+  f.r.start((ctx,dt,t,id,submit)=>{
+    if (submit) early.push(submit())
+    f.draw(ctx,dt,t,id)
+  })
+  f.tick(); f.tick(); cost=9; f.tick(); cost=2; f.tick()
+  assert.deepEqual(early,[true,true,false])
+  assert.deepEqual(f.seen,[1,2,3])
+  assert.equal(f.r.getStats().profile.draw.maxMs,0)
+  assert.ok(f.r.getStats().waitMs>0)
+  f.r.requestImmediate(); f.tick()
+  assert.equal(f.r.getStats().waitMs,0)
+})
+
+test('early callbacks can stop the loop, host failure does not replay draw', () => {
+  for (const fail of [false,true]) {
+    const f=fixture({adaptivePresent:true,onSubmit:()=>f.r.destroy()})
+    if (fail) f.screen.flush=()=>{ throw Error('host') }
+    f.r.start((ctx,dt,t,id,submit)=>{ f.draw(ctx,dt,t,id); submit?.() })
+    f.tick(); f.tick()
+    assert.equal(f.times.length,2)
+    assert.equal(f.r.getStats().pending,0)
+    if (fail) assert.equal(f.r.getStats().fallback,'blit-failed')
+    else assert.equal(f.r.getStats().state,'destroyed')
+  }
+})
+
+test('stroke guard reads only a disposable surface once, and falls back on instability', () => {
+  for (const kind of ['stable','unstable','unavailable']) {
+    const f = fixture({ checkStrokes:true })
+    const make = f.host.createCanvas
+    let probes=0, reads=0
+    f.host.createCanvas=(w,h)=>{
+      if (w!==16) return make(w,h)
+      probes++
+      return {getContext:()=>({clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},flush(){},
+        getImageData(){
+          if(kind==='unavailable') throw Error('no read')
+          const data=new Uint8Array(1024)
+          data[2]=++reads===3 && kind==='unstable' ? 5 : 1
+          return {data}
+        }})}
+    }
+    f.r.start(f.draw); f.tick(); f.r.pause(); f.r.resume(); f.tick()
+    assert.equal(probes,1)
+    assert.equal(f.r.getStats().strokeStatus,kind)
+    assert.equal(f.r.getStats().mode,kind==='unstable'?'direct':'buffered')
+    if (kind==='unstable') assert.equal(f.r.getStats().fallback,'unstable-strokes')
+  }
+})

@@ -38,3 +38,14 @@ test('optional layer module is explicitly installed and synchronized', t => {
   assert.equal(result.status,0)
   assert.equal(read(join(dir,'canvas-layers.js')),read(join(root,'canvas-layers.js')))
 })
+
+test('all optional modules install together and remain idempotent', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'canvas extras '))
+  t.after(() => rmSync(dir,{recursive:true,force:true}))
+  const install=()=>spawnSync(process.execPath,[join(skill,'scripts/install.mjs'),dir,'--layers','--lines'])
+  assert.equal(install().status,0)
+  assert.equal(install().status,0)
+  for(const file of ['canvas-trace.ts','canvas-layers.js','canvas-lines.js','canvas-boost.js']) {
+    assert.equal(read(join(dir,file)),read(join(root,file)))
+  }
+})

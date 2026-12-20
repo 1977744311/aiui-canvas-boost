@@ -83,3 +83,55 @@ loop.start((ctx, dt, seconds) => {
 - `draw(ctx, key, paint)` 按 `Object.is` 比较当前键，相同则复用。仅保留最近一版。颜色、文字、缩放或数据改变时换键，或调用 `invalidate()`。回调在图层原点绘制，保持同步、无副作用、自己配平绘图状态。缺少能力、容量不足或贴图失败时可直接调用原画法，返回 `false`。应用异常照常抛出。
 - `prewarm(key, paint)` 排队异步准备，逐项执行，绘制后让出脚本再尝试转位图。返回 Promise，成功保留画布或位图为 `true`，取消或不可用为 `false`。已发起的读取完成前不回收画布，过期结果会关闭。不要在绘制回调里等待。
 - 池默认最多 8 项、合计 675,840 像素（含空闲画布和常驻位图），按尺寸复用。位图转换过程可能短暂占用额外内存。可传 `createCanvas(w,h)`、`toBitmap(canvas)`、`deferMs`（默认 6）。图层可单独 `destroy()`，共用池由应用在卸载时 `destroy()`。图层和池均可调用 `getStats()` 查看命中、构建或占用情况。
+
+## v0.4.0 · 可选优化与画布自检
+
+### 提交上一帧
+
+开启 `adaptivePresent: true` 后，如果上一帧已就绪，`draw` 会收到第五个参数。可以在本帧的几个自然分界点尝试提交，例如投影结束后、描线之前。
+
+```js
+loop.start((ctx, dt, seconds, frameId, presentPrevious) => {
+  const paths = project(seconds)
+  presentPrevious?.()
+  drawBackground(ctx, paths)
+  presentPrevious?.()
+  drawForeground(ctx, paths)
+})
+```
+
+只有成功提交才返回 `true`。首次、直绘和没有排队画面时，第五个参数为空。快照变慢时库会根据已观察到的贴图耗时，跳过过早的尝试，继续准备当前帧。没有提前提交时沿用绘制结束后提交的路径。每帧至多提交一次，回调结束后保留的函数失效。不要在这里自行调用 `flush()`。
+
+提前提交可能在本次 `draw` 返回前触发上一帧的 `onSubmit`。按传入的帧号归属截图、计数等操作。不要在 `onSubmit` 中释放仍在绘制中用到的应用资源。`getStats()` 的 `earlySubmits` 统计提前提交次数，`waitMs` 是当前估计的推迟量，不会额外等待或阻塞线程。
+
+### 细线稳定性
+
+`checkStrokes: true` 在首次分配双缓冲时用临时 16 × 16 画布重复描线和读回，不读屏幕。通过 `getStats().strokeStatus` 查看结果。
+
+- `stable` 表示三次样本相同，只覆盖这组笔画。
+- `unstable` 表示读回有变化，库以 `fallback: 'unstable-strokes'` 退回直绘。对像素敏感的应用还应跳过可选静态缓存，用原画法画底图。
+- `unavailable` 表示宿主不能完成探测，继续做常规画布能力检查。`skipped` 表示未请求探测或未尝试双缓冲。
+
+这个选项默认关闭。若不允许细线边缘随宿主改变，优先用同一画布直接绘制，配合固定姿势的外部截图验证。反复读回会影响部分宿主的绘制行为。
+
+### 批量线段
+
+按需复制 [canvas-lines.js](../canvas-lines.js)。需要 Ink 编译器加速时同时复制 [canvas-trace.ts](../canvas-trace.ts)，或给 Skill 安装命令追加 `--lines`。
+
+```js
+import { createLineBatch } from '../../lib/canvas-lines.js'
+
+let batch = createLineBatch()
+import('../../lib/canvas-trace.ts').then(({ traceSegments }) => {
+  batch = createLineBatch({ trace: traceSegments, capacity: 4096 })
+}).catch(() => {}) // 缺少编译器时沿用 JS
+
+// 在同步绘制回调内调用
+function lines(ctx, vertices) {
+  ctx.strokeStyle = '#62ff87'
+  ctx.lineWidth = 1
+  batch.stroke(ctx, vertices)
+}
+```
+
+`stroke(ctx, points, length)` 接受数值数组或 `Float64Array`，每四项为独立线段的起点与终点坐标。可选的 `length` 是有效数值个数，必须是 4 的倍数。`capacity` 按线段数计算，超出时本批走 JS。每批单独开始路径并调用一次 `stroke()`。不同样式、折线连接或需要分别叠加透明度的笔画不要合并。自定义 `trace(ctx, points, length)` 只能同步录入路径，不能提交或描边。抛错时会清掉半条路径，改用 JS 并停用该适配器。用 `batch.getStats()` 核对 `fast`、`plain`、`failures` 和 `enabled`。

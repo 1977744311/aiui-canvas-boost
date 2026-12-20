@@ -16,7 +16,7 @@ function same(source, target) {
 for (const path of ['examples/demo/canvas-boost.js', 'skills/aiui-canvas-boost/assets/canvas-boost.js']) {
   same('canvas-boost.js', path)
 }
-same('canvas-layers.js', 'skills/aiui-canvas-boost/assets/canvas-layers.js')
+for (const name of ['canvas-layers.js', 'canvas-lines.js', 'canvas-trace.ts']) same(name, 'skills/aiui-canvas-boost/assets/' + name)
 for (const dir of ['examples/demo', 'skills/aiui-canvas-boost']) same('LICENSE', dir + '/LICENSE')
 
 for (const line of read('benchmarks/mono3d.sha256').trim().split('\n')) {
