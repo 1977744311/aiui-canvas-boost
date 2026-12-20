@@ -25,27 +25,52 @@ for (const line of read('benchmarks/mono3d.sha256').trim().split('\n')) {
 }
 const report = execFileSync(process.execPath, ['scripts/report.mjs'], { cwd: root, encoding: 'utf8' })
 assert.equal(report, read('reports/results.md'), 'Regenerate with node scripts/report.mjs > reports/results.md')
-// The front page should quote the same pooled statistics as the raw traces.
+// Check the selected README rows against the same data as the detailed reports.
 const table = read('README.md').replaceAll('**', '')
+function checkRow(label, scope, rg, rg2 = '—') {
+  const row = [label, scope, rg, rg2].join(' | ')
+  assert.ok(table.includes(row + ' |'), 'Check ' + label + ' in README')
+}
+const [fields, ...samples] = read('reports/data/apps.csv').trim().split(/\r?\n/).map(line => line.split(','))
+const apps = samples.map(values => Object.fromEntries(fields.map((key, i) => [key, values[i]])))
+for (const [app, group, label] of [
+  ['整活派对', '全彩 · 17 款游戏稳定期', '17 款游戏，全彩稳定期'],
+  ['整活派对', '全彩 · 24 项连续', '全彩 24 项，含切页和加载'],
+  ['看穿', '全库', '首页和 50 个机构'],
+  ['看穿', '汽车差速器 · 完整播放', '汽车差速器完整播放']
+]) {
+  const rates = ['一代 RG', '二代 RG'].map(device => {
+    const rows = apps.filter(r => r.项目 === app && r.设备 === device && r.范围 === group)
+    assert.equal(rows.length, 1, label + ' · ' + device)
+    const [r] = rows
+    return [r.原版间隔数 * 1e9 / r.原版间隔总时长ns, r.优化版间隔数 * 1e9 / r.优化版间隔总时长ns]
+      .map(n => n.toFixed(2)).join(' → ')
+  })
+  checkRow(label, '整版优化', ...rates)
+}
+const menu = JSON.parse(read('reports/data/menu.json'))
+const matches = JSON.parse(read('reports/data/matches.json'))
+const pair = (before, after) => [before, after].map(rows => combine(rows).fps.toFixed(2)).join(' → ')
+checkRow('首页轮播', '交帧对照', pair(menu.filter(r => r.run === 'rafA'), menu.filter(r => r.run === 'portA')))
+checkRow('双人对战', '整版优化', pair(matches.filter(r => r.run === 'before'), matches.filter(r => r.run !== 'before')))
 const reportText = read('reports/mono3d.md')
 const devices = ['rg', 'rg2'].map(id => JSON.parse(read('reports/data/mono3d-' + id + '.json')))
 for (const [scene, label] of Object.entries({
   lines96: 'Canvas 96 段', lines384: 'Canvas 384 段', mesh1536: 'Wasm 1,536 面', mesh6144: 'Wasm 6,144 面'
 })) {
-  const modes = [], changes = []
+  const modes = []
   for (const records of devices) {
     const [a, b] = ['direct','buffered'].map(mode => combine(records.filter(r => r.mode === mode && r.scene === scene)))
     const change = ((b.fps / a.fps - 1) * 100).toFixed(2)
     const percent = (Number(change) > 0 ? '+' : '') + change + '%'
     const left = a.fps.toFixed(2), right = b.fps.toFixed(2)
     modes.push(left + ' → ' + right)
-    changes.push(percent)
     const interval = a.p95.toFixed(2) + ' → ' + b.p95.toFixed(2)
     assert.ok(reportText.includes([label, left, right, percent, interval].join(' | ')), 'Check ' + scene + ' in the report')
   }
-  assert.ok(table.includes([label, ...modes, ...changes].join(' | ')), 'Check ' + scene + ' in README')
+  if (scene === 'lines96' || scene === 'mesh6144') checkRow(label, '交帧对照', ...modes)
 }
-for (const file of ['README.md', 'docs/api.md', 'benchmarks/README.md', 'reports/history.md', 'reports/inklab.md', 'reports/mono3d.md',
+for (const file of ['README.md', 'docs/api.md', 'benchmarks/README.md', 'reports/apps.md', 'reports/history.md', 'reports/inklab.md', 'reports/mono3d.md',
                     'skills/aiui-canvas-boost/SKILL.md']) {
   for (const [, link] of read(file).matchAll(/\]\(([^)\s]+)\)/g)) {
     if (/^https:|^#/.test(link)) continue
