@@ -1,41 +1,41 @@
-# Mono3D 画面核对
+# Mono3D verification in InkLab
 
-2026-12-20（北京时间）。InkLab 使用两个 Ink Web 运行时执行同一组坐标、相机和输入。这里检查接入行为与画面，模拟器的提交次数不作为眼镜的显示帧率。
+**English** · [简体中文](inklab.zh-CN.md) · [On-device testing](mono3d.md)
 
-| 运行时 | 示例切换 | 四环 ABBA | 固定姿势外部截图 | 应用内首轮读回 | 应用内重复读回 |
+The 2026-12-20 runs used identical geometry, camera poses and inputs in two Ink Web runtimes. Simulator results describe behavior and images. Measure display rates on glasses separately.
+
+| Runtime | Demo switch | Four-ring ABBA | External pose captures | First readback | Repeat readback |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [Ink 0.21.1](data/ink-0.21.1.json) | 9 步 | 16/16 段 | 32/32 一致 | 25/32 一致 | 32/32 一致 |
-| [Ink 0.22.0](data/ink-0.22.0.json) | 9 步 | 16/16 段 | 32/32 一致 | 25/32 一致 | 32/32 一致 |
+| [Ink 0.21.1](data/ink-0.21.1.json) | 9 steps | 16/16 segments | 32/32 match | 25/32 match | 32/32 match |
+| [Ink 0.22.0](data/ink-0.22.0.json) | 9 steps | 16/16 segments | 32/32 match | 25/32 match | 32/32 match |
 
-四环 52 步场景先切换测试顺序，再跑 ABBA。截图在模拟器外部提取。输入脚本与截图来自 InkLab，未模拟光学透视和系统合成时序。各项测试均未发生外网请求。
+The 52-step ring scenario switches the order and then runs ABBA. InkLab supplied scripted input and external captures. There were no external network requests. The simulator did not measure optical behavior or system compositor timing.
 
-| 原生 Canvas · 96 段 | Wasm · 6,144 面 |
+| Canvas · 96 segments | Wasm · 6,144 triangles |
 | --- | --- |
-| ![四环线段](../docs/lines96.png) | ![四环网格](../docs/mesh6144.png) |
+| ![Line rings](../docs/lines96.png) | ![Mesh rings](../docs/mesh6144.png) |
 
-两张图来自 Ink 0.21.1 的 2.8 秒姿势，展示两种几何表现。每种几何只与自身的另一种交帧方式比较。图形由 [Mono3D 四环示例](../benchmarks/mono3d/LICENSE) 生成。
+The images show two representations of the [Mono3D ring example](../benchmarks/mono3d/LICENSE) at 2.8 seconds in Ink 0.21.1. Compare each representation only against itself in the other mode.
 
-## 为什么保留两组像素测试
+## Why keep two pixel checks?
 
-- **外部截图**。四种负载各取 0、0.37、1、2.8、4.25、6、8.3、10.5 秒。每个组合新建实例，重复画同一个姿势，提交第三帧后暂停。应用不读取画布像素。每版各取得 64 张 PNG，逐对核对完整文件的 SHA-256。32 对都相等，且 32 个直绘姿势的哈希各不相同。
-- **应用内逐帧读回**。每个场景先直绘，后双缓冲。每种方式按同一序列连画两轮，在 `onSubmit` 按已提交的帧号读取整张画布的 RGBA。每一版本首轮有 7 对出现差异，分布在线段 96 的第 1、3、4 帧与线段 384 的前 4 帧，合计 56,764 个像素位置。两种 Wasm 负载都没有差异。相同姿势再跑一轮，全部一致。两种测试也有启动顺序、画布复用、取图时机的区别，现有结果不足以把差异归因于某一个因素。
+- **External screenshots.** Four workloads at 0, 0.37, 1, 2.8, 4.25, 6, 8.3 and 10.5 seconds. Each case starts a fresh instance, repeats the same pose and pauses after the third submission without in-app reads. All 32 pairs of whole PNG hashes matched per runtime, and all direct poses were distinct.
+- **Continuous reads.** Each path draws the same sequence twice. `onSubmit` reads the entire RGBA canvas for the submitted frame ID. Seven pairs differed on the first pass, totaling 56,764 pixel positions. The differences occurred on frames 1, 3 and 4 of the 96-segment case and the first four frames at 384 segments. Wasm cases and repeated poses matched. Startup order, canvas reuse and capture timing also differ between these methods.
 
-另外，A 代表直绘，B 代表双缓冲。交换顺序并增加同一路径对照后，两版 Ink 都得到下表的结果。每行由独立页面运行。每个场景先运行表中左侧的方式两遍，再以右侧方式运行两遍，分别比较对应轮次。
+Each row below ran in a separate page on both runtimes. A is direct and B is buffered. Run each side twice and compare corresponding passes.
 
-| 读回顺序 | 首轮完全相同 | 首轮差异像素累计 | 重复后完全相同 |
+| Read order | First pairs | First differing pixels | Repeated pairs |
 | --- | ---: | ---: | ---: |
-| AA 直绘 → 直绘 | 30/32 | 11,210 | 32/32 |
-| AB 直绘 → 双缓冲 | 25/32 | 56,764 | 32/32 |
-| BA 双缓冲 → 直绘 | 24/32 | 67,852 | 32/32 |
-| BB 双缓冲 → 双缓冲 | 31/32 | 122 | 32/32 |
+| AA · Direct → direct | 30/32 | 11,210 | 32/32 |
+| AB · Direct → buffered | 25/32 | 56,764 | 32/32 |
+| BA · Buffered → direct | 24/32 | 67,852 | 32/32 |
+| BB · Buffered → buffered | 31/32 | 122 | 32/32 |
 
-同一路径也出现了首轮差异。这个结果说明连续读回对测试条件敏感，仍不能确定渲染后端是否切换。所有差异仅发生在线段场景。
+The same path also differed on the first pass. Differences were confined to line scenes. This suggests sensitivity to readback conditions and leaves backend switching unresolved. Recording and analysis tools should keep a direct comparison. Measure timing separately from readback.
 
-**需要逐帧读回的录制或像素分析工具应保留直绘对照。** 不要把读回测试和性能计时混跑。固定姿势的截图一致也不能证明运动中的每个展示时刻都一致。
+## Reproduce
 
-## 复测
-
-在项目根目录使用已安装的 InkLab 和 Node 22+。每次使用新的输出目录。示例中的运行时需在本机可用。只把场景加在生成的测试副本里。
+Use Node.js 22+, InkLab and a locally installed runtime. Choose fresh directories and add scenarios only to test copies. Run again with `lane=npm-ink-0.21.1` for the other runtime.
 
 ```sh
 lane=npm-ink-0.22.0
@@ -43,27 +43,27 @@ for pair in demo:switch bench:mono3d poses:poses pixels:pixels; do
   appName=${pair%:*}
   scenario=${pair#*:}
   app="dist/$lane-$appName"
-  node scripts/prepare.mjs "$appName" "$app" || exit 1
+  node scripts/prepare.mjs "$appName" "$app" --lang=en || exit 1
   mkdir -p "$app/e2e/scenarios"
   cp "tests/inklab/$scenario.mjs" "$app/e2e/scenarios/"
   inklab-e2e "$app" --runtime "$lane" --scenario "$scenario" \
-    --scenario-timeout 290000 --report-dir "dist/$lane-$scenario-report" --no-video || exit 1
+    --scenario-timeout 290000 --report-dir "dist/$lane-$scenario-report" --no-video --llm off || exit 1
 done
 node scripts/simulation.mjs "dist/$lane-switch-report" "dist/$lane-mono3d-report" \
   "dist/$lane-poses-report" "dist/$lane-pixels-report"
 ```
 
-`pixels` 是诊断用例，流程结束只说明两轮读回都有记录。检查输出中的 `first`、`repeat` 和 `differentPixels` 判断像素差异。`poses.pairs` 同时列出两条路径的 PNG 哈希。新机器的编码结果可能不同，应先在同一次运行中做成对比较。
+For `pixels`, completing both passes means the readings were recorded. Inspect `first`, `repeat` and `differentPixels`. Check `poses.pairs` within the same run because PNG encoders can differ across machines.
 
-再做 AA、BA、BB 三种顺序时，用第四个参数选择顺序。每次生成并运行一份独立副本。
+Use separate generated projects for the remaining AA, BA and BB controls.
 
 ```sh
 for order in AA BA BB; do
   dir="dist/$lane-pixels-$order"
-  node scripts/prepare.mjs pixels "$dir" "$order" || exit 1
+  node scripts/prepare.mjs pixels "$dir" "$order" --lang=en || exit 1
   mkdir -p "$dir/e2e/scenarios"
   cp tests/inklab/pixels.mjs "$dir/e2e/scenarios/"
-  inklab-e2e "$dir" --runtime "$lane" --scenario pixels --report-dir "$dir-report" --no-video || exit 1
+  inklab-e2e "$dir" --runtime "$lane" --scenario pixels --report-dir "$dir-report" --no-video --llm off || exit 1
 done
 node scripts/simulation.mjs "dist/$lane-switch-report" "dist/$lane-mono3d-report" \
   "dist/$lane-poses-report" "dist/$lane-pixels-report" \

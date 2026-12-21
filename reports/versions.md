@@ -1,124 +1,124 @@
-# 两代 RG 实测 · 从 v0.1.0 升级到 v0.4.0
+# Canvas Boost on two generations of RG glasses
 
-[返回首页](../README.md#真机实测) · [复测步骤](../benchmarks/versions/README.md) · [场景代码](../benchmarks/versions/workload.js) · [接口与适用条件](../docs/api.md)
+**English** · [简体中文](versions.zh-CN.md) · [Overview](../README.md#device-benchmarks) · [Reproduce](../benchmarks/versions/README.md) · [Workloads](../benchmarks/versions/workload.js) · [API](../docs/api.md)
 
-页面已用 v0.1.0 双缓冲，再升级有什么收益？两代眼镜上，反复绘制复杂底图的场景获益最大。
+What changes for an app already using v0.1.0 double buffering? Caching a complex, static background gave the most consistent gains.
 
-- **先缓存复杂底图。** 2,048 格底图加动态指针的合成 FPS，一代和二代分别提升 47.09%、40.40%。加入 4,096 段动态线条并组合三项优化后，分别提升 52.97%、60.50%。这两个场景在两代眼镜的每一轮中都提速。
-- **输入时看慢帧。** 每 250 ms 请求一次直绘，v0.2.0 让一代 P95 帧间隔从 50.12 降到 33.41 ms，二代从 50.29 降到 33.53 ms。一代平均帧率仅提高 0.26%。
-- **描线和提前提交应分别测试。** 4,096 段单开批量描线，两代分别提升 3.20%、2.95%。单开提前提交，一代为 38.73 → 38.99 FPS，二代为 40.07 → 37.54 FPS。二代 8 段 B 中有 3 段仅为 30.70–30.83 FPS，全部计入后平均下降 6.31%。建议先保留默认设置，在目标设备上验证后再决定是否开启。
-- **接近刷新上限时收益有限。** 常规负载下，多数组合已接近 60 FPS。一代的 512 段批量描线和提前提交各下降约 0.21%。高负载四环保持默认配置，二代下降 0.43%。一代的基线在各轮间从 14.61 到 21.39 FPS 不等，不能将合并后的增幅归功于某项新功能。
+- **Static content.** For a 2,048-cell grid and a moving hand, display FPS rose by 47.09% on RG 1 and 40.40% on RG 2. With 4,096 moving lines and three optimizations together, the gains were 52.97% and 60.50%. Both scenes improved in every run on both devices.
+- **Input.** With direct requests every 250 ms, v0.2.0 reduced P95 from 50.12 to 33.41 ms on RG 1 and from 50.29 to 33.53 ms on RG 2. Average RG 1 FPS improved by only 0.26%.
+- **Batching and early submission.** Batching 4,096 segments alone improved FPS by 3.20% and 2.95%. Early submission alone changed RG 1 from 38.73 to 38.99 FPS and RG 2 from 40.07 to 37.54 FPS. Three of eight RG 2 B segments ran at 30.70–30.83 FPS. All were included in the 6.31% regression. Test the default first.
+- **Near the refresh limit.** Many standard scenes were already near 60 FPS. Batching and early submission each cost about 0.21% on the RG 1 512-line scene. Under heavy load, the default four-ring scene lost 0.43% on RG 2. Its RG 1 baseline ranged from 14.61 to 21.39 FPS across runs, so the pooled gain cannot be attributed to a specific feature.
 
-## 比较了哪些改动
+## What changed
 
-每个负载包都把 A、B 放在同一个 480 × 352 页面，固定画布大小、图形数量、颜色、动画公式与描边分组。两边都使用 rAF 与双缓冲，输入时都请求直绘。先前的 [Mono3D 直绘与双缓冲](mono3d.md) 和 [《整活派对》《看穿》的整版优化](apps.md) 是不同实验。
+Each package runs both builds on one 480 × 352 page with matching geometry, colors, motion, stroke grouping, rAF and buffering. Both request direct drawing on input. See separate [direct versus buffered](mono3d.md) and [whole-app](apps.md) comparisons.
 
-| 场景 | A · v0.1.0 | B · 常规负载 | B · 高负载，均为 v0.4.0 |
+| Workload | A · v0.1.0 | B · Standard | B · Heavy, all v0.4.0 |
 | --- | --- | --- | --- |
-| 输入 | 32 根动态柱，限帧目标 60，定时调用 `requestImmediate()` | v0.2.0，`update` 计数及 `refillAfterInput`，每 250 ms 一次 | 同样开启，每 125 ms 一次 |
-| 静态底图 | 每帧重画底图与指针 | v0.3.0，预热并复用 180 个刻度，重画指针 | 同样复用 64 × 32 格底图 |
-| 批量描线 | JS 逐段录入，每 128 段描边一次 | v0.4.0，`ink:compiler` 录入 512 段 | 4,096 段，分 32 批 |
-| 提前提交 | 同上一行的 JS 绘制 | v0.4.0，保留 JS，绘制途中尝试交付上一帧 | 4,096 段，给出三个提交机会 |
-| 混合 | 每帧重画底图和动态线条 | v0.4.0，静态缓存、批量描线、提前提交一起开 | 2,048 格与 4,096 段，三项一起开 |
-| 四环对照 | 原始 Mono3D，按上下文缓存绘制器 | v0.4.0，保持默认设置，96 段 | 保持默认设置，384 段 |
+| Input | 32 moving bars, 60 FPS cap, timed `requestImmediate()` | v0.2.0, `update` and `refillAfterInput` every 250 ms | Same features every 125 ms |
+| Background | Redraw the background and hand | v0.3.0, prewarm 180 ticks and redraw the hand | Reuse a 64 × 32 grid |
+| Line batches | JS, one stroke per 128 segments | v0.4.0, `ink:compiler` for 512 segments | 4,096 segments in 32 batches |
+| Early submission | Same JS strokes | v0.4.0, JS and checkpoints during draw | 4,096 segments with three checkpoints |
+| Mixed | Redraw the background and lines | v0.4.0, layer cache, batching and early submission | 2,048 cells and 4,096 lines, all three features |
+| Rings | Original Mono3D with per-context drawers | v0.4.0 defaults, 96 segments | Defaults, 384 segments |
 
-输入使用定时脉冲，测的是频繁直绘时的帧间隔，无法据此推断按下实体按键到镜片显示的延迟。缓存预热在每段计时前完成，数据不包含首次构建时间。常规负载的 v0.3.0 使用与 v0.2.0 逐字节相同的核心和 v0.3.0 的图层模块。高负载均使用 v0.4.0 的实际模块。各行均对比 v0.1.0，不能把各行增幅相加。
+Input pulses measure intervals under frequent direct draws. Physical button-to-lens latency is outside the test. Prewarming finishes before timing. The v0.3.0 row uses the v0.2.0 core, which is byte-identical, and v0.3.0 layers. Each row compares against v0.1.0. Gains across rows cannot be added.
 
-## 结果
+## Results
 
-合成 FPS 越高越好，P95 帧间隔越短越好。1% low 为最慢 1% 间隔的平均时长换算成的 FPS。变化按未舍入的合成 FPS 计算。提交 FPS 仅用于排查页面是否及时交帧。
+Higher display FPS and lower P95 intervals are better. The 1% low is the reciprocal of the average duration of the slowest 1% of intervals. Changes use unrounded display rates. Submit FPS helps diagnose delivery.
 
-### 高负载 · 一代 RG
+### Heavy load · RG 1
 
-| 场景 | B 版本 | 合成 FPS（A → B） | 变化 | P95 ms（A → B） | 1% low（A → B） | 提交 FPS（A → B） |
+| Workload | Version B | Display FPS (A → B) | Change | P95 ms (A → B) | 1% low (A → B) | Submit FPS (A → B) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 每 125 ms 请求直绘 | 0.4.0 | 44.55 → 47.68 | +7.05% | 50.12 → 33.41 | 16.63 → 27.36 | 51.89 → 54.70 |
-| 2,048 格底图 | 0.4.0 | 40.50 → 59.57 | +47.09% | 33.41 → 16.71 | 27.79 → 41.28 | 40.49 → 59.76 |
-| 4,096 段批量描线 | 0.4.0 | 38.70 → 39.94 | +3.20% | 33.41 → 33.41 | 25.10 → 26.83 | 38.65 → 39.91 |
-| 4,096 段提前提交 | 0.4.0 | 38.73 → 38.99 | +0.67% | 33.41 → 33.41 | 25.94 → 26.83 | 38.75 → 38.97 |
-| 底图与 4,096 段 | 0.4.0 | 22.93 → 35.07 | +52.97% | 66.83 → 50.12 | 11.40 → 18.42 | 22.90 → 35.02 |
-| 四环 384 段 | 0.4.0 | 18.78 → 19.67 | +4.72% | 66.83 → 66.83 | 11.97 → 11.97 | 18.78 → 19.68 |
+| Direct every 125 ms | 0.4.0 | 44.55 → 47.68 | +7.05% | 50.12 → 33.41 | 16.63 → 27.36 | 51.89 → 54.70 |
+| 2,048 background cells | 0.4.0 | 40.50 → 59.57 | +47.09% | 33.41 → 16.71 | 27.79 → 41.28 | 40.49 → 59.76 |
+| Batch 4,096 lines | 0.4.0 | 38.70 → 39.94 | +3.20% | 33.41 → 33.41 | 25.10 → 26.83 | 38.65 → 39.91 |
+| Early submit, 4,096 lines | 0.4.0 | 38.73 → 38.99 | +0.67% | 33.41 → 33.41 | 25.94 → 26.83 | 38.75 → 38.97 |
+| Grid and 4,096 lines | 0.4.0 | 22.93 → 35.07 | +52.97% | 66.83 → 50.12 | 11.40 → 18.42 | 22.90 → 35.02 |
+| Rings, 384 segments | 0.4.0 | 18.78 → 19.67 | +4.72% | 66.83 → 66.83 | 11.97 → 11.97 | 18.78 → 19.68 |
 
-分轮合成 FPS（A → B）
+Display FPS per run (A → B)
 
-| 场景 | 1 · ABBA | 2 · BAAB | 3 · ABBA | 4 · BAAB |
+| Workload | 1 · ABBA | 2 · BAAB | 3 · ABBA | 4 · BAAB |
 | --- | ---: | ---: | ---: | ---: |
-| 每 125 ms 请求直绘 | 44.48 → 46.40 | 44.36 → 48.71 | 44.86 → 46.93 | 44.48 → 48.69 |
-| 2,048 格底图 | 41.12 → 59.86 | 40.24 → 59.35 | 40.28 → 59.48 | 40.36 → 59.61 |
-| 4,096 段批量描线 | 39.27 → 40.62 | 38.18 → 39.53 | 38.69 → 39.95 | 38.65 → 39.65 |
-| 4,096 段提前提交 | 38.86 → 39.15 | 38.69 → 38.65 | 38.82 → 39.10 | 38.56 → 39.06 |
-| 底图与 4,096 段 | 15.00 → 21.52 | 25.72 → 39.82 | 25.49 → 39.32 | 25.47 → 39.48 |
-| 四环 384 段 | 14.61 → 14.61 | 21.39 → 21.18 | 17.83 → 21.51 | 21.25 → 21.30 |
+| Direct every 125 ms | 44.48 → 46.40 | 44.36 → 48.71 | 44.86 → 46.93 | 44.48 → 48.69 |
+| 2,048 background cells | 41.12 → 59.86 | 40.24 → 59.35 | 40.28 → 59.48 | 40.36 → 59.61 |
+| Batch 4,096 lines | 39.27 → 40.62 | 38.18 → 39.53 | 38.69 → 39.95 | 38.65 → 39.65 |
+| Early submit, 4,096 lines | 38.86 → 39.15 | 38.69 → 38.65 | 38.82 → 39.10 | 38.56 → 39.06 |
+| Grid and 4,096 lines | 15.00 → 21.52 | 25.72 → 39.82 | 25.49 → 39.32 | 25.47 → 39.48 |
+| Rings, 384 segments | 14.61 → 14.61 | 21.39 → 21.18 | 17.83 → 21.51 | 21.25 → 21.30 |
 
-### 高负载 · 二代 RG
+### Heavy load · RG 2
 
-| 场景 | B 版本 | 合成 FPS（A → B） | 变化 | P95 ms（A → B） | 1% low（A → B） | 提交 FPS（A → B） |
+| Workload | Version B | Display FPS (A → B) | Change | P95 ms (A → B) | 1% low (A → B) | Submit FPS (A → B) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 每 125 ms 请求直绘 | 0.4.0 | 44.89 → 48.28 | +7.57% | 50.30 → 33.54 | 18.26 → 29.81 | 51.65 → 55.15 |
-| 2,048 格底图 | 0.4.0 | 42.48 → 59.64 | +40.40% | 33.54 → 16.77 | 29.82 → 59.62 | 42.40 → 59.63 |
-| 4,096 段批量描线 | 0.4.0 | 40.13 → 41.31 | +2.95% | 33.54 → 33.54 | 29.81 → 29.81 | 40.08 → 41.28 |
-| 4,096 段提前提交 | 0.4.0 | 40.07 → 37.54 | -6.31% | 33.54 → 33.54 | 29.81 → 29.80 | 40.03 → 37.61 |
-| 底图与 4,096 段 | 0.4.0 | 26.21 → 42.06 | +60.50% | 50.31 → 33.54 | 19.87 → 27.82 | 26.18 → 42.09 |
-| 四环 384 段 | 0.4.0 | 22.78 → 22.68 | -0.43% | 50.31 → 50.31 | 19.08 → 18.35 | 22.77 → 22.71 |
+| Direct every 125 ms | 0.4.0 | 44.89 → 48.28 | +7.57% | 50.30 → 33.54 | 18.26 → 29.81 | 51.65 → 55.15 |
+| 2,048 background cells | 0.4.0 | 42.48 → 59.64 | +40.40% | 33.54 → 16.77 | 29.82 → 59.62 | 42.40 → 59.63 |
+| Batch 4,096 lines | 0.4.0 | 40.13 → 41.31 | +2.95% | 33.54 → 33.54 | 29.81 → 29.81 | 40.08 → 41.28 |
+| Early submit, 4,096 lines | 0.4.0 | 40.07 → 37.54 | -6.31% | 33.54 → 33.54 | 29.81 → 29.80 | 40.03 → 37.61 |
+| Grid and 4,096 lines | 0.4.0 | 26.21 → 42.06 | +60.50% | 50.31 → 33.54 | 19.87 → 27.82 | 26.18 → 42.09 |
+| Rings, 384 segments | 0.4.0 | 22.78 → 22.68 | -0.43% | 50.31 → 50.31 | 19.08 → 18.35 | 22.77 → 22.71 |
 
-分轮合成 FPS（A → B）
+Display FPS per run (A → B)
 
-| 场景 | 1 · ABBA | 2 · BAAB | 3 · ABBA | 4 · BAAB |
+| Workload | 1 · ABBA | 2 · BAAB | 3 · ABBA | 4 · BAAB |
 | --- | ---: | ---: | ---: | ---: |
-| 每 125 ms 请求直绘 | 45.20 → 48.44 | 44.60 → 48.46 | 44.35 → 48.74 | 45.39 → 47.49 |
-| 2,048 格底图 | 42.41 → 59.64 | 42.91 → 59.64 | 42.37 → 59.64 | 42.24 → 59.64 |
-| 4,096 段批量描线 | 40.06 → 41.18 | 40.47 → 41.61 | 39.97 → 41.14 | 40.01 → 41.31 |
-| 4,096 段提前提交 | 39.92 → 36.19 | 40.69 → 41.90 | 39.80 → 36.06 | 39.89 → 36.03 |
-| 底图与 4,096 段 | 26.14 → 42.06 | 26.45 → 42.35 | 26.28 → 41.70 | 25.96 → 42.15 |
-| 四环 384 段 | 22.72 → 22.66 | 22.87 → 22.79 | 22.72 → 22.57 | 22.79 → 22.69 |
+| Direct every 125 ms | 45.20 → 48.44 | 44.60 → 48.46 | 44.35 → 48.74 | 45.39 → 47.49 |
+| 2,048 background cells | 42.41 → 59.64 | 42.91 → 59.64 | 42.37 → 59.64 | 42.24 → 59.64 |
+| Batch 4,096 lines | 40.06 → 41.18 | 40.47 → 41.61 | 39.97 → 41.14 | 40.01 → 41.31 |
+| Early submit, 4,096 lines | 39.92 → 36.19 | 40.69 → 41.90 | 39.80 → 36.06 | 39.89 → 36.03 |
+| Grid and 4,096 lines | 26.14 → 42.06 | 26.45 → 42.35 | 26.28 → 41.70 | 25.96 → 42.15 |
+| Rings, 384 segments | 22.72 → 22.66 | 22.87 → 22.79 | 22.72 → 22.57 | 22.79 → 22.69 |
 
-### 常规负载 · 一代 RG
+### Standard load · RG 1
 
-| 场景 | B 版本 | 合成 FPS（A → B） | 变化 | P95 ms（A → B） | 1% low（A → B） | 提交 FPS（A → B） |
+| Workload | Version B | Display FPS (A → B) | Change | P95 ms (A → B) | 1% low (A → B) | Submit FPS (A → B) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 每 250 ms 请求直绘 | 0.2.0 | 51.33 → 51.47 | +0.26% | 50.12 → 33.41 | 17.96 → 26.94 | 55.34 → 55.45 |
-| 表盘 180 刻度 | 0.3.0 | 59.23 → 59.42 | +0.31% | 16.71 → 16.71 | 29.93 → 35.21 | 59.43 → 59.54 |
-| 512 段批量描线 | 0.4.0 | 59.29 → 59.17 | -0.21% | 16.71 → 16.71 | 31.50 → 28.50 | 59.49 → 59.57 |
-| 512 段提前提交 | 0.4.0 | 59.42 → 59.29 | -0.21% | 16.71 → 16.71 | 35.21 → 31.50 | 59.70 → 59.72 |
-| 表盘与 512 段 | 0.4.0 | 59.48 → 59.60 | +0.21% | 16.71 → 16.71 | 37.41 → 42.75 | 59.79 → 59.73 |
-| 四环 96 段 | 0.4.0 | 59.29 → 59.60 | +0.53% | 16.71 → 16.71 | 31.50 → 42.75 | 59.68 → 59.59 |
+| Direct every 250 ms | 0.2.0 | 51.33 → 51.47 | +0.26% | 50.12 → 33.41 | 17.96 → 26.94 | 55.34 → 55.45 |
+| 180 dial ticks | 0.3.0 | 59.23 → 59.42 | +0.31% | 16.71 → 16.71 | 29.93 → 35.21 | 59.43 → 59.54 |
+| Batch 512 lines | 0.4.0 | 59.29 → 59.17 | -0.21% | 16.71 → 16.71 | 31.50 → 28.50 | 59.49 → 59.57 |
+| Early submit, 512 lines | 0.4.0 | 59.42 → 59.29 | -0.21% | 16.71 → 16.71 | 35.21 → 31.50 | 59.70 → 59.72 |
+| Dial and 512 lines | 0.4.0 | 59.48 → 59.60 | +0.21% | 16.71 → 16.71 | 37.41 → 42.75 | 59.79 → 59.73 |
+| Rings, 96 segments | 0.4.0 | 59.29 → 59.60 | +0.53% | 16.71 → 16.71 | 31.50 → 42.75 | 59.68 → 59.59 |
 
-### 常规负载 · 二代 RG
+### Standard load · RG 2
 
-| 场景 | B 版本 | 合成 FPS（A → B） | 变化 | P95 ms（A → B） | 1% low（A → B） | 提交 FPS（A → B） |
+| Workload | Version B | Display FPS (A → B) | Change | P95 ms (A → B) | 1% low (A → B) | Submit FPS (A → B) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 每 250 ms 请求直绘 | 0.2.0 | 51.57 → 54.39 | +5.47% | 50.29 → 33.53 | 19.17 → 29.82 | 55.55 → 58.39 |
-| 表盘 180 刻度 | 0.3.0 | 59.65 → 59.65 | 0.00% | 16.77 → 16.77 | 59.63 → 59.63 | 59.66 → 59.64 |
-| 512 段批量描线 | 0.4.0 | 59.64 → 59.64 | 0.00% | 16.77 → 16.77 | 59.59 → 59.59 | 59.65 → 59.66 |
-| 512 段提前提交 | 0.4.0 | 59.64 → 59.64 | +0.01% | 16.77 → 16.77 | 59.59 → 59.59 | 59.63 → 59.62 |
-| 表盘与 512 段 | 0.4.0 | 59.64 → 59.64 | 0.00% | 16.77 → 16.77 | 59.61 → 59.59 | 59.64 → 59.66 |
-| 四环 96 段 | 0.4.0 | 59.64 → 59.64 | 0.00% | 16.77 → 16.77 | 59.63 → 59.63 | 59.65 → 59.63 |
+| Direct every 250 ms | 0.2.0 | 51.57 → 54.39 | +5.47% | 50.29 → 33.53 | 19.17 → 29.82 | 55.55 → 58.39 |
+| 180 dial ticks | 0.3.0 | 59.65 → 59.65 | 0.00% | 16.77 → 16.77 | 59.63 → 59.63 | 59.66 → 59.64 |
+| Batch 512 lines | 0.4.0 | 59.64 → 59.64 | 0.00% | 16.77 → 16.77 | 59.59 → 59.59 | 59.65 → 59.66 |
+| Early submit, 512 lines | 0.4.0 | 59.64 → 59.64 | +0.01% | 16.77 → 16.77 | 59.59 → 59.59 | 59.63 → 59.62 |
+| Dial and 512 lines | 0.4.0 | 59.64 → 59.64 | 0.00% | 16.77 → 16.77 | 59.61 → 59.59 | 59.64 → 59.66 |
+| Rings, 96 segments | 0.4.0 | 59.64 → 59.64 | 0.00% | 16.77 → 16.77 | 59.63 → 59.63 | 59.65 → 59.63 |
 
-## 如何核对
+## Method
 
-2026-12-21（北京时间）各测一副眼镜，运行时均为 Ink `0.21.1-rc.20261207115832`。一代为 RG-glasses、Android 12、系统 `1.31.009-20261208-150201`。二代为 RG-glasses2、Android 14、系统 `1.31.012-20261211-180201`。每台都核对安装包摘要、首帧和页面呈现。采样期间不录屏，截图另行采集。
+One device per generation on 2026-12-21, Beijing time. Both used Ink `0.21.1-rc.20261207115832`. RG 1 ran Android 12 on `1.31.009-20261208-150201`. RG 2 ran Android 14 on `1.31.012-20261211-180201`. Package identifiers, first frames and foreground pages were checked. Screenshots were separate from timing. Screen recording was off.
 
-- 每轮 6 个场景，每场 4 段。按 ABBA 跑一轮，再逆序遍历场景按 BAAB 跑一轮。每段约 6 秒，段间至少 170 ms，取开始后第 1 秒至第 5 秒之间的半开区间。常规负载每个场景每侧 4 段，高负载每侧 8 段，共 288 段。首组高负载出现分轮波动，因此两台都追加了一整组并合并所有完整组。
-- 二代第一次高负载 BAAB 的实时日志缺第 22 号阶段的结束标记（从 0 开始）。该轮和配对的 ABBA 均未纳入，重跑了完整一组。每段都检查场景顺序、版本和路径。若渲染器退出双缓冲、编译器未启用、图层绕过缓存或指定场景没有提前提交，整轮失效。
-- [FrameTimeline 解析](../benchmarks/frame_timeline.py)限定宿主进程的主缓冲图层，排除丢弃帧，按显示令牌去重，取对应实际显示帧的完成时间，以跟踪内的时钟快照对齐日志。[复算](../scripts/version-report.mjs)只汇总同设备、同场景、同一侧的段内相邻间隔。FPS 为间隔总数除以总秒数，不跨段相减。页面提交单独按 `onSubmit` 的首末时刻与间隔数计算。未做镜片光学测量。
-- 常规包来自 `40e9eaa`，22,058 字节，安装回执 MD5 为 `438cce4acd6dba35725064bdd92fdf15`。高负载包来自 `397375d`，22,369 字节，MD5 为 `a055c6db016e46f2a52b2202cf58efca`。常规包为每个实例分别申请画布，高负载包在各阶段间复用两张离屏画布，两侧使用相同策略。当前复测页将复用策略扩展到常规负载，也为固定画面增加了细线保护。两档数据只在各自包内比较。
+- Six scenes per run, four segments each. ABBA was followed by BAAB in reverse scene order. Each segment lasted about six seconds, with gaps ≥170 ms. The window was [1, 5) seconds. There were four standard and eight heavy segments per scene and arm, 288 in all. Variability prompted a second complete heavy pair on both devices.
+- Live logs lost the end marker for zero-based stage 22 of the first RG 2 heavy BAAB run. That entire pair was discarded and repeated. Wrong scene order, fallback, an inactive compiler, cache bypass or a missing required early submission invalidated a run.
+- The [FrameTimeline parser](../benchmarks/frame_timeline.py) restricts results to the main buffer layer, removes dropped frames, deduplicates display tokens and aligns actual display completion times to logs using trace clock snapshots. [Recalculation](../scripts/version-report.mjs) pools within-segment intervals by device, workload and arm. FPS is interval count divided by total seconds. Page submissions use the first and last `onSubmit` timestamps and the interval count.
+- Standard package `40e9eaa` was 22,058 bytes with receipt MD5 `438cce4acd6dba35725064bdd92fdf15`. Heavy package `397375d` was 22,369 bytes with MD5 `a055c6db016e46f2a52b2202cf58efca`. Standard allocated canvases per instance. Heavy reused two surfaces across stages. Both arms shared each package’s policy. The current reproduction page extends reuse to standard load and adds a stroke guard for fixed poses. Compare within a package.
 
-### 固定画面与细线
+### Fixed poses and thin lines
 
-真机另测每个场景第 0.37、2.8 秒的画面，暂停在第 4 帧提交后。每台每档 12 对，**两代共 48 对整屏 PNG 逐字节一致**。同一场景的两个时刻也确实不同。真机使用双缓冲，高负载包上两台的细线探测均为 `stable`。这些样本只验证指定时刻的整屏图像，连续运动中的每一帧和光学延迟不在检查范围内。
+At 0.37 and 2.8 seconds per scene, the page paused after submission four. All **48 whole-screen PNG pairs** matched on glasses. The two times within each scene were distinct. Both devices used buffering and reported `stable` in the heavy test. These checks cover selected poses only.
 
-InkLab 两个版本均报告 `unstable`。在高负载页上强制使用双缓冲和可选缓存时，每版只有 7/12 对一致，差异涉及输入、底图和混合场景。按探测结果让两边都直绘并跳过静态缓存后，两档负载在两个版本上各通过 98 步，分别 12/12 对 PNG 一致。这是对保护路径的检查。真机 FPS 使用独立计时流程，未混入 InkLab 数据。细线敏感的应用可开启 [`checkStrokes`](../docs/api.md#细线稳定性)，同时按状态决定是否保留自己的底图缓存。
+Both InkLab builds reported `unstable`. Forcing buffering and caching produced 7/12 identical heavy pairs per build. Input, background and mixed scenes differed. With both arms drawing directly and bypassing static caches, each build and load passed 98 steps and matched 12/12 PNG pairs. These are guard-path checks. Device FPS excludes simulator data. See [stroke stability](../docs/api.md#stroke-stability).
 
-| InkLab 运行时 | wasmSha256 |
+| InkLab runtime | wasmSha256 |
 | --- | --- |
 | npm-ink-0.21.1 | `0805f88efb1b1222844a8807f069744f9f095d57b1e72c778cd70fccf8cfb81c` |
 | npm-ink-0.22.0 | `7631b33c8f0976557fbf27b219996e6339740cfff6242fd1b3e95545f90cd986` |
 
-### 数据与复算
+### Data
 
-| 设备 | 常规间隔 | 高负载间隔 | 固定画面 SHA-256 |
+| Device | Standard | Heavy | Fixed-pose SHA-256 |
 | --- | --- | --- | --- |
-| 一代 | [48 段](data/versions-rg.json) | [96 段](data/versions-rg-stress.json) | [常规](data/versions-rg-poses.json) · [高负载](data/versions-rg-stress-poses.json) |
-| 二代 | [48 段](data/versions-rg2.json) | [96 段](data/versions-rg2-stress.json) | [常规](data/versions-rg2-poses.json) · [高负载](data/versions-rg2-stress-poses.json) |
+| RG 1 | [48 segments](data/versions-rg.json) | [96 segments](data/versions-rg-stress.json) | [Standard](data/versions-rg-poses.json) · [Heavy](data/versions-rg-stress-poses.json) |
+| RG 2 | [48 segments](data/versions-rg2.json) | [96 segments](data/versions-rg2-stress.json) | [Standard](data/versions-rg2-poses.json) · [Heavy](data/versions-rg2-stress-poses.json) |
 
-运行 `npm run report:versions` 从相对时间与诊断计数重建上表。`npm run check` 还会校验报告、首页数据和画面摘要。本次公开数据不含设备序列号、原始跟踪、安装包或整屏截图。
+Run `npm run report:versions -- --lang=en` to regenerate the tables. `npm run check` verifies both languages, measurements and image digests. Published data omits serial numbers, raw traces, installation packages and whole-screen images.

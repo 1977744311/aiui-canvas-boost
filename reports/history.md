@@ -1,43 +1,45 @@
-# 《出招吧！》里的早期实现
+# Early implementation in Chuzhaoba
 
-2026 年 12 月 19 日，RG-glasses，系统 1.31.009，Ink 0.21.1-rc.20261207115832，画布 480 × 352。这里测的是游戏内前身，下面的两组实验回答不同的问题。独立库有自己的版本与工作负载。
+**English** · [简体中文](history.zh-CN.md) · [Overview](../README.md#device-benchmarks) · [Standalone library measurements](versions.md)
 
-## 同一首页，改变交帧方式
+These two tests cover the in-game predecessor in 《出招吧！》 on 2026-12-19. RG-glasses, system 1.31.009, Ink `0.21.1-rc.20261207115832`, 480 × 352.
 
-重跑旧版七侠首页。双人轮播，每 9 秒换一组，全彩，逐帧核对始终在高画质。前五组各 66 秒，反序复测 132 秒。
+## Menu carousel
 
-| 3D 场景与交帧方式 | 应用 FPS | 显示 FPS | 显示 1% low |
+The older seven-character menu cycled through pairs every nine seconds. Every frame used high quality and full color. The first five groups ran for 66 seconds each and the reverse check for 132 seconds.
+
+| Scene and delivery | Submit FPS | Display FPS | Display 1% low |
 | --- | ---: | ---: | ---: |
-| 旧版原样 | 21.16 | 11.05 | 5.99 |
-| 只换新版 3D | 22.83 | 11.50 | 5.84 |
-| 新版 3D，rAF 直绘 | 27.19 | 27.10 | 13.81 |
-| 旧版 3D，rAF 与双缓冲 | 42.86 | 42.85 | 25.91 |
-| 新版 3D，rAF 与双缓冲 | 47.50 | 47.45 | 27.76 |
-| 完整移植，反序复测 | 47.41 | 47.39 | 26.19 |
+| Original | 21.16 | 11.05 | 5.99 |
+| Replace 3D only | 22.83 | 11.50 | 5.84 |
+| New 3D, direct rAF | 27.19 | 27.10 | 13.81 |
+| Old 3D, buffered rAF | 42.86 | 42.85 | 25.91 |
+| New 3D, buffered rAF | 47.50 | 47.45 | 27.76 |
+| Full port, reverse order | 47.41 | 47.39 | 26.19 |
 
-相同新版 3D 下，rAF 直绘与双缓冲两组的显示均值分别为 27.10 和 47.45 FPS。旧版原样还使用了不同的定时器。首页数据只覆盖连续轮播。交互要另测，特别是首次切换与按键延迟。
+With the same new 3D code and requestAnimationFrame, direct and buffered drawing displayed 27.10 and 47.45 FPS. The original also used a different timer. These results cover continuous motion. Initial switching and button latency need separate measurements.
 
-## 游戏整体更新
+## Whole-game update
 
-使用优化前后两份离线调试副本。双老猫和双绵绵各跑全彩与单绿，自动画质，全程启用 Wasm。固定种子，从入场打到胜负演出，包含场景、特效、界面、选招和精彩截图。未计入真实网络、语音播放、头部传感器和 AR 混录。排除开场建立缓存与队列的 12 帧，保留热机与慢帧。
+Two offline debug builds ran Cat and Sheep mirror matches in color and green with adaptive quality and Wasm. Fixed seeds covered entrance through victory, including effects, UI, move selection and highlight captures. Live networking, voice, head sensing and mixed AR recording were excluded. The first 12 frames warmed caches and queues. Warm-device runs and slow frames stayed in the data.
 
-| 版本 | 场次 | 显示 FPS | 交锋显示 FPS | 显示间隔超过 100 ms |
+| Build | Matches | Display FPS | Clash FPS | Intervals over 100 ms |
 | --- | ---: | ---: | ---: | ---: |
-| v1.4.12 对应基线 | 4 | 17.11 | 16.94 | 66 / 6,002 |
-| v1.4.14 对应实现 | 16 | 42.37 | 40.79 | 0 / 58,955 |
+| v1.4.12 baseline | 4 | 17.11 | 16.94 | 66 / 6,002 |
+| v1.4.14 implementation | 16 | 42.37 | 40.79 | 0 / 58,955 |
 
-新版本含三轮连续四场与四场独立启动。除两张画布轮换和拆分显示回调，还改了 Wasm 场景队列、部分角色模型复用、特效采样、自动画质、选招与截图时机。**2.48 倍为整版对战的变化，无法单独归因给 Canvas Boost。** 热机双绵绵全彩一场，显示均值 32.37 FPS，最慢一秒只有 20 帧。原验收要求游戏和显示时钟在全程和交锋的四个 1% low 都达到 25 FPS，仅 1/16 场通过。原版和新版按相同的系统合成时钟比较。
+The update ran three consecutive sets of four games and four fresh starts. It also changed Wasm scene queues, model reuse, effect sampling, adaptive quality, selection and screenshot timing. **The 2.48× ratio covers the full update.** The warm color Sheep match averaged 32.37 FPS and dropped to 20 frames in one second. Only 1/16 matches met the original 25 FPS target for all four 1% lows across gameplay and display clocks, in both full-match and clash windows.
 
-## 在本地复算
+## Recalculate
 
 ```sh
-node scripts/report.mjs
+node scripts/report.mjs --lang=en
 ```
 
-[分场结果](results.md) · [对战间隔](data/matches.json) · [首页间隔](data/menu.json)
+[Per-match results](results.md) · [Match intervals](data/matches.json) · [Menu intervals](data/menu.json)
 
-- 应用端记录完成的帧数 `appFrames` 和应用测量时长 `appNs`。`quality` 是低、中、高档帧数。应用交帧、系统合成、视频编码、镜片显示分属不同测量环节。
-- 显示端取 Android [FrameTimeline](https://perfetto.dev/docs/data-sources/frametimeline) 中目标进程的主缓冲图层，关联实际 DisplayFrame 的合成完成时刻，去重并排除丢弃的缓冲。每个显示窗口去掉首尾各 250 ms。`gapsNs` 是窗口内相邻时刻差，单位为纳秒。无个人标识、墙上时间或系统原始跟踪。
-- 对战的 `clashes` 为 `gapsNs` 的左闭右开下标范围。只有起止都在同一合交锋内的间隔才计入。跨片段不拼接时间戳。
-- FPS = 总间隔数 × 10⁹ / 间隔纳秒数之和。P95 取升序第 ⌈0.95N⌉ 项。1% low 用最慢 ⌈N/100⌉ 个间隔计算帧率。合并行将所有保留间隔放在一起重新计算。
-- 发布的间隔可复算表格和显示长尾。游戏内容、采集原件和玩家数据不在本库，无法据此重放整场游戏或重新选择系统图层。
+- `appFrames` counts completed application frames over `appNs`. `quality` stores low, medium and high counts.
+- [FrameTimeline](https://perfetto.dev/docs/data-sources/frametimeline) associates the target main buffer layer with actual display completion times. Drop discarded buffers, deduplicate frames and trim 250 ms from each end of every window. `gapsNs` holds adjacent intervals in nanoseconds.
+- `clashes` contains half-open index ranges into `gapsNs`. Both endpoints of a counted interval fall in the same clash. Never subtract timestamps across clips.
+- Divide pooled interval count by pooled seconds for FPS. P95 uses rank `ceil(0.95 × N)`. The 1% low uses the slowest `ceil(N/100)` intervals.
+- Relative gaps allow recalculation. The game, player data, wall-clock times and original traces are excluded, so the match and system-layer selection cannot be replayed from this repository.

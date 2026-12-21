@@ -4,8 +4,10 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { languageArgs } from './language.mjs'
+import { localizeProject } from './project-language.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url))
-const args = process.argv.slice(2)
+const {args, lang} = languageArgs()
 const stress = args.includes('--stress')
 const target = resolve(args.find(x => x !== '--stress') || (stress ? 'dist/stress' : 'dist/versions'))
 function frozen(tag, path, hash) {
@@ -38,6 +40,7 @@ const app = JSON.parse(readFileSync(join(root,'benchmarks/app/app.json')))
 app.agentName = app.window.navigationBarTitleText = 'Boost Lab'
 app.agentDesc = '对照相同场景在各版 Canvas Boost 上的帧率和画面。'
 files['app.json'] = JSON.stringify(app, null, 2)
+localizeProject(files, 'versions', lang)
 mkdirSync(resolve(target,'..'),{recursive:true})
 mkdirSync(target)
 for (const [path, value] of Object.entries(files)) {

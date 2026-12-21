@@ -1,28 +1,28 @@
-# 在同一台眼镜上比较 Boost 版本
+# Compare Boost versions on one device
 
-[实测报告与数据](../../reports/versions.md) · [场景源码](workload.js) · [运行顺序](index.ink) · [直绘和双缓冲对照](../README.md)
+**English** · [简体中文](README.zh-CN.md) · [Results](../../reports/versions.md) · [Workloads](workload.js) · [Order](index.ink) · [Direct versus buffered](../README.md)
 
-A 固定用 v0.1.0，B 按场景换成新版本并开启相应功能。两边默认都开双缓冲。应用名为 Boost Lab，使用本地画布，无网络、相机或传感器权限。
+A always runs v0.1.0. B selects a newer implementation per workload. Both arms use double buffering by default. Boost Lab requests no network, camera or sensor permissions.
 
-## 生成对照包
+## Build
 
-在仓库根目录执行。需要 Node.js 22+ 和带版本标签的 Git 工作区。生成器从三个旧标签读取指定文件并核对 SHA-256，B 的 v0.4.0 来自工作区。要复现发布时的代码，请使用 v0.4.0 的检出目录。
+Use Node.js 22+ and a Git checkout with tags. The generator verifies SHA-256 for selected files from three old tags. The newest modules come from the working tree. Use a fresh output directory per package.
 
 ```sh
 git fetch origin --tags
-npm run versions -- dist/normal
-npm run versions -- dist/stress --stress
+npm run versions -- dist/normal --lang=en
+npm run versions -- dist/stress --stress --lang=en
 aix check dist/normal
 aix check dist/stress
 aix pack dist/normal -o dist/normal.aix
 aix pack dist/stress -o dist/stress.aix
 ```
 
-生成命令只写新目录。要逐字复原报告所用的旧测试页，常规版取提交 `40e9eaa`，高负载版取 `397375d`。两个包采用相同的四个 v0.4.0 库文件。当前生成器在两档负载都复用两张离屏画布，另为固定姿势检查加入细线保护。
+These commands use the current bilingual checkout. For the original release use `v0.4.0` and omit `--lang=en`. For the actual measured pages use `40e9eaa` (standard) or `397375d` (heavy). Both used the same four v0.4.0 library files. The current harness reuses two offscreen canvases at both loads and adds a thin-line guard for fixed poses.
 
-## 采集真机时序
+## Device timing
 
-需要 Python 3.10+、ADB、已授权的 Android 12+ 眼镜、可用的 Perfetto FrameTimeline 和 AIUI 调试环境。用 `adb devices -l` 确认设备，把目标序列号存入本机的 `SERIAL` 变量。确认眼镜空闲、无投屏录屏，使用独立的调试应用名，避免覆盖已有应用。
+Use Python 3.10+, ADB, an authorized Android 12+ device, Perfetto FrameTimeline and AIUI debugging tools. Check `adb devices -l` and set `SERIAL` locally. Use an idle pair with casting and recording disabled. Choose a separate debug application to avoid replacing other apps.
 
 ```sh
 inklab-device push dist/stress.aix --serial "$SERIAL" --page pages/index/index
@@ -30,40 +30,40 @@ inklab-device agents --serial "$SERIAL"
 adb -s "$SERIAL" logcat -d -t 500 -s Ink:I | grep BV_
 ```
 
-核对安装记录的包摘要、首帧和前台页面。等日志出现 `BV_READY ABBA compiler`。采集脚本会向前台发送一次 Enter，勿再手动触发。保持设备前台不变。每轮约 160 秒，依次执行以下命令。
+Check the package digest on the installation receipt, first frame and foreground page. Wait for `BV_READY ABBA compiler`. The recorder sends one Enter event. Leave the page in front without manually starting the run. Each run takes about 160 seconds.
 
 ```sh
 python3 -B benchmarks/versions/capture.py --serial "$SERIAL" --out dist/ab1.json
 python3 -B benchmarks/versions/capture.py --serial "$SERIAL" --out dist/ba1.json
-node scripts/version-report.mjs dist/ab1.json dist/ba1.json
+node scripts/version-report.mjs --lang=en dist/ab1.json dist/ba1.json
 ```
 
-一组包括 ABBA 与 BAAB 两轮。第二轮还会倒转场景顺序。每轮 6 个场景，每场景 4 段，每段 6 秒。常规负载只需一组，换用 `normal.aix` 并另存结果。高负载报告合并两组，同一台眼镜、同一个包连续使用不同文件名采集。
+Each pair consists of ABBA and BAAB. The second run also reverses the workload order. Each run covers six workloads, four six-second segments each. For standard load, install `normal.aix` and save one pair under different filenames. The heavy report combines two complete pairs on the same device and package.
 
 ```sh
 python3 -B benchmarks/versions/capture.py --serial "$SERIAL" --out dist/ab2.json
 python3 -B benchmarks/versions/capture.py --serial "$SERIAL" --out dist/ba2.json
-node scripts/version-report.mjs dist/ab1.json dist/ba1.json dist/ab2.json dist/ba2.json
+node scripts/version-report.mjs --lang=en dist/ab1.json dist/ba1.json dist/ab2.json dist/ba2.json
 ```
 
-[采集器](capture.py)按宿主进程筛选日志，复用[时钟与图层校验](../frame_timeline.py)。若实时日志缺少中间标记，仅当同一进程保留了完整的 50 个标记、首尾唯一匹配且所有已收标记按顺序匹配、时间差各不超过 10 ms 时，才从保留日志重新读取整轮。缺帧段、路径回退、时钟异常、切后台、功能未生效都会使采集失败。重开测试页，重新完成一整组。不要从失败的轮次挑出部分阶段。
+The [recorder](capture.py) filters by host process and checks [clocks and layers](../frame_timeline.py). If a live marker is lost, recovery requires all 50 retained markers from the same process, unique endpoints and matching live markers in order within 10 ms each. Missing segments, fallback, clock errors, hidden pages or inactive features invalidate a run. Reopen the page and repeat the complete pair.
 
-`appFrames` 为采样窗口内的页面提交间隔数，`appNs` 为这些间隔的总时长。`gapsNs` 为系统合成间隔列表。诊断计数如 `inputs`、`updates`、`early`、`batch` 和 `layer` 覆盖整段。保留本地日志时可加 `--markers` 和新文件名。发布数据只需相对时间与计数。
+`appFrames` counts submission intervals during the sampled window, `appNs` totals their duration and `gapsNs` stores display intervals. `inputs`, `updates`, `early`, `batch` and `layer` cover the entire segment. Use `--markers` with a new private filename to retain local logs. Share only relative timings and counts.
 
-## 单独比画面
+## Compare fixed images
 
-等待 `BV_READY` 后执行。脚本会自动发送向下键、23 次 Enter、向上键。每个场景检查 0.37 和 2.8 秒两个时刻，等第 4 帧提交后暂停，比较整屏 PNG 的 SHA-256。默认只保存摘要。可用 `--local-screens` 指定一个新的私有目录排查系统浮层等干扰。
+Wait for `BV_READY`. The script sends Down, 23 Enter events and Up. Each workload checks 0.37 and 2.8 seconds after pausing at the fourth submission. It compares whole-screen PNG digests. Only digests are retained by default. Use `--local-screens` with a fresh private directory to inspect overlays.
 
 ```sh
 python3 -B benchmarks/versions/poses.py --serial "$SERIAL" --out dist/poses.json
 node scripts/version-report.mjs --poses dist/poses.json
 ```
 
-若日志为 `BV_PROBE unstable`，固定姿势检查让两边同用直绘并跳过静态底图缓存。此时只能确认保护路径的画面。性能测试仍要求走指定路径。测试后只卸载本次新装的调试包，按安装回执核对应用 ID。
+If `BV_PROBE unstable` appears, both arms draw directly and skip static caches for the pose check. This validates the protection path. The timed tests still require the specified paths. After testing, identify the temporary debug app by its receipt and remove only that installation.
 
-## InkLab 复核
+## InkLab
 
-在生成的项目中复制[场景](../../tests/inklab/versions.mjs)。两个运行时分别保存报告，检查 `engine.log` 的 `BV_PROBE` 结果，并按相邻偶数与奇数编号逐对比较 24 张 PNG。场景通过表示顺序正确，像素比较需单独执行。
+Copy the [scenario](../../tests/inklab/versions.mjs) into the generated app. Check `BV_PROBE` in each `engine.log`. The scenario checks execution order. Compare all 24 images separately in adjacent pairs.
 
 ```sh
 mkdir -p dist/stress/e2e/scenarios

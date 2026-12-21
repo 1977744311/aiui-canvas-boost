@@ -1,5 +1,7 @@
 # Page integration
 
+**English** · [简体中文](integration.zh-CN.md)
+
 Adapt paths and dimensions. `width` and `height` must equal the canvas pixel attributes. Load resources before starting the loop.
 
 ```js

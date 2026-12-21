@@ -1,72 +1,74 @@
-# 《整活派对》和《看穿》的真机帧率对照
+# Application benchmarks on RG glasses
 
-[返回首页](../README.md#真机实测) · [24 组统计明细](data/apps.csv) · [只切换交帧方式的四环对照](mono3d.md)
+**English** · [简体中文](apps.zh-CN.md) · [Overview](../README.md#device-benchmarks) · [24 CSV rows](data/apps.csv) · [Isolated buffering comparison](mono3d.md)
 
-2026 年 12 月 20 日，两款应用在一代、二代 RG 上分别测量。表中均为**原版 → 优化测试版**。两款应用同时改动了调度和绘制，增幅反映项目整体变化。各行有重叠的场景和时间段，不能合并成一个总增幅。
+Results from 2026-12-20 show **original → optimized test build**. Both applications changed scheduling and rendering. The figures measure the whole update. Some windows overlap, so these gains cannot be combined.
 
-## 整活派对 · 游戏判定保持 30 Hz
+## Party games
 
-原版为首发版 v1.1.1，使用定时器直绘。测试版使用 Canvas Boost v0.1.0 的本地适配版，跟随显示刷新并轮换两张画布。游戏在两次判定之间绘制连续动作，同时复用部分贴图。后续还调整了菜单、结算和声音，清理后的交付包未在两代眼镜上重跑整套测量。
+《整活派对》 kept game logic at 30 Hz. Release v1.1.1 used timer-driven direct drawing. The test build adapted Canvas Boost v0.1.0, synchronized drawing to display callbacks, alternated canvases, interpolated motion and reused some textures. Later menu, results and sound changes were outside this two-device comparison.
 
-每项测 8 秒。**稳定期**去掉每段首秒，17 款常规游戏是 24 项中的子集。其余 7 项为大厅、自由玩、设置、手动靶场、试笔、同桌画猜和遥控我的头。**连续**从第一项开始计到最后一项结束，保留首秒、切页和加载，排除应用启动。两台眼镜均关闭投屏和录屏。
+Each item ran for eight seconds. Steady results exclude the first second of each segment. The 17 regular games are a subset of the 24 items. The others include the lobby, free play, settings, target practice, drawing tests, a guessing game and head control. Continuous timing includes the first second, page changes and loading from the first item through the last, excluding app startup. Casting and recording were off.
 
-| 设备 | 范围 | 平均 FPS | 增幅 | 最慢一秒（帧） | P95 间隔（ms） |
+| Device | Workload | Mean FPS | Change | Worst second (frames) | P95 (ms) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 一代 RG | 全彩 · 17 款游戏稳定期 | 23.25 → 59.32 | +155.08% | 14 → 56 | 66.83 → 16.71 |
-| 一代 RG | 全彩 · 24 项稳定期 | 22.97 → 59.00 | +156.88% | 12 → 47 | 66.83 → 16.71 |
-| 一代 RG | 全彩 · 24 项连续 | 23.06 → 58.68 | +154.49% | 10 → 39 | 66.83 → 16.71 |
-| 一代 RG | 单绿 · 17 款游戏稳定期 | 22.01 → 59.29 | +169.33% | 13 → 54 | 66.83 → 16.71 |
-| 一代 RG | 单绿 · 24 项稳定期 | 21.94 → 59.08 | +169.22% | 10 → 50 | 66.83 → 16.71 |
-| 一代 RG | 单绿 · 24 项连续 | 21.92 → 58.72 | +167.83% | 7 → 40 | 66.83 → 16.71 |
-| 二代 RG | 全彩 · 17 款游戏稳定期 | 19.89 → 59.59 | +199.61% | 10 → 57 | 67.07 → 16.77 |
-| 二代 RG | 全彩 · 24 项稳定期 | 19.23 → 59.52 | +209.60% | 10 → 53 | 67.09 → 16.77 |
-| 二代 RG | 全彩 · 24 项连续 | 19.29 → 59.34 | +207.53% | 8 → 53 | 67.09 → 16.77 |
-| 二代 RG | 单绿 · 17 款游戏稳定期 | 19.77 → 59.55 | +201.26% | 9 → 56 | 67.07 → 16.77 |
-| 二代 RG | 单绿 · 24 项稳定期 | 18.99 → 59.49 | +213.32% | 9 → 55 | 83.82 → 16.77 |
-| 二代 RG | 单绿 · 24 项连续 | 18.98 → 59.32 | +212.61% | 7 → 54 | 83.82 → 16.77 |
+| RG 1 | Color · 17 games, steady | 23.25 → 59.32 | +155.08% | 14 → 56 | 66.83 → 16.71 |
+| RG 1 | Color · 24 items, steady | 22.97 → 59.00 | +156.88% | 12 → 47 | 66.83 → 16.71 |
+| RG 1 | Color · 24 items, continuous | 23.06 → 58.68 | +154.49% | 10 → 39 | 66.83 → 16.71 |
+| RG 1 | Green · 17 games, steady | 22.01 → 59.29 | +169.33% | 13 → 54 | 66.83 → 16.71 |
+| RG 1 | Green · 24 items, steady | 21.94 → 59.08 | +169.22% | 10 → 50 | 66.83 → 16.71 |
+| RG 1 | Green · 24 items, continuous | 21.92 → 58.72 | +167.83% | 7 → 40 | 66.83 → 16.71 |
+| RG 2 | Color · 17 games, steady | 19.89 → 59.59 | +199.61% | 10 → 57 | 67.07 → 16.77 |
+| RG 2 | Color · 24 items, steady | 19.23 → 59.52 | +209.60% | 10 → 53 | 67.09 → 16.77 |
+| RG 2 | Color · 24 items, continuous | 19.29 → 59.34 | +207.53% | 8 → 53 | 67.09 → 16.77 |
+| RG 2 | Green · 17 games, steady | 19.77 → 59.55 | +201.26% | 9 → 56 | 67.07 → 16.77 |
+| RG 2 | Green · 24 items, steady | 18.99 → 59.49 | +213.32% | 9 → 55 | 83.82 → 16.77 |
+| RG 2 | Green · 24 items, continuous | 18.98 → 59.32 | +212.61% | 7 → 54 | 83.82 → 16.77 |
 
-一代全彩的 17 款游戏在稳定期最慢一秒有 56 帧。算上其他界面、切页和加载，24 项连续测量的平均值仍有 58.68 FPS，最慢一秒降到 39 帧。单绿连续测量也有一秒只有 40 帧。
+RG 1 reached a minimum of 56 frames in a full second during steady full-color games. The continuous run averaged 58.68 FPS with a low of 39 frames in one second. The continuous green run dipped to 40.
 
-另有二代 RG 的两轮直绘与双缓冲交替测试。两轮使用不同的调试包，反序轮开始前系统渲染帧率为 60 Hz，中途和后段记录为 30 Hz。两轮未合并，也未用于估计双缓冲的独立增幅。
+Two additional RG 2 runs alternated direct and buffered modes using different debug packages. The reported system render rate moved from 60 Hz before the reverse run to 30 Hz in the middle and toward the end. These runs stayed separate and were excluded from estimates of buffering alone.
 
-## 看穿的机械结构线稿
+<a id="看穿的机械结构线稿"></a>
 
-原版为 `f6793df`。优化版参考《出招吧！》的调度思路，自行实现了双缓冲帧队列，未直接引用 Canvas Boost 的渲染库。它还复用了投影和静止零件，加入批量描线与可选的 Wasm 几何计算。下表使用 S162 和 S203 的真机记录。后续候选版 S225 做过功能和画面核验，未做同版双机全量测帧。
+## Mechanism viewer
 
-### 分组测量 · S162
+《看穿》 started from `f6793df`. The optimized build implemented its own queue inspired by Chuzhaoba, reused projections and stationary parts, batched lines and optionally ran geometry in Wasm. It did not use the Boost library directly. These data cover S162 and S203. S225 received functional and visual checks without a full two-device timing run.
 
-全库组含首页助手和 50 个离线机构，每项 5 秒。操作组覆盖开场、选件和播放，长段组覆盖较长的动作，转头组在播放中注入预设的头部方向。各组均按场景分别去掉首尾各 250 ms。
+### S162 grouped tests
 
-| 设备 | 范围 | 平均 FPS | 增幅 | 最慢一秒（帧） | P95 间隔（ms） |
+The catalog covers the home assistant and 50 offline mechanisms, five seconds each. Input covers intro, part selection and playback. Long scenes use extended motion. Head turns inject predefined orientations during playback. Each segment drops 250 ms at both ends.
+
+| Device | Workload | Mean FPS | Change | Worst second (frames) | P95 (ms) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 一代 RG | 全库 · 51 段 | 18.69 → 55.40 | +196.34% | 11 → 25 | 116.95 → 33.41 |
-| 一代 RG | 操作 · 13 段 | 18.43 → 53.79 | +191.90% | 9 → 44 | 133.65 → 33.41 |
-| 一代 RG | 长段 · 11 段 | 15.97 → 53.46 | +234.86% | 10 → 43 | 167.07 → 33.41 |
-| 一代 RG | 转头 · 8 段 | 29.60 → 52.65 | +77.89% | 18 → 42 | 116.95 → 33.41 |
-| 二代 RG | 全库 · 51 段 | 18.24 → 57.30 | +214.12% | 9 → 46 | 117.34 → 16.78 |
-| 二代 RG | 操作 · 13 段 | 18.03 → 54.44 | +201.97% | 11 → 46 | 134.14 → 33.53 |
-| 二代 RG | 长段 · 11 段 | 16.27 → 54.42 | +234.51% | 11 → 44 | 150.90 → 33.53 |
-| 二代 RG | 转头 · 8 段 | 26.60 → 53.98 | +102.95% | 19 → 44 | 100.62 → 33.53 |
+| RG 1 | Catalog · 51 scenes | 18.69 → 55.40 | +196.34% | 11 → 25 | 116.95 → 33.41 |
+| RG 1 | Input · 13 scenes | 18.43 → 53.79 | +191.90% | 9 → 44 | 133.65 → 33.41 |
+| RG 1 | Long · 11 scenes | 15.97 → 53.46 | +234.86% | 10 → 43 | 167.07 → 33.41 |
+| RG 1 | Head turns · 8 scenes | 29.60 → 52.65 | +77.89% | 18 → 42 | 116.95 → 33.41 |
+| RG 2 | Catalog · 51 scenes | 18.24 → 57.30 | +214.12% | 9 → 46 | 117.34 → 16.78 |
+| RG 2 | Input · 13 scenes | 18.03 → 54.44 | +201.97% | 11 → 46 | 134.14 → 33.53 |
+| RG 2 | Long · 11 scenes | 16.27 → 54.42 | +234.51% | 11 → 44 | 150.90 → 33.53 |
+| RG 2 | Head turns · 8 scenes | 26.60 → 53.98 | +102.95% | 19 → 44 | 100.62 → 33.53 |
 
-按每个完整一秒都至少 45 帧统计，S162 全库组一代通过 48/51 项，二代通过 51/51 项。一代三个低点分别为拉链 25 帧、自行车飞轮 42 帧、汽车差速器 44 帧。二代长段和转头组各有一秒降到 44 帧。
+For at least 45 displayed frames in every full second, RG 1 passed 48/51 catalog scenes and RG 2 passed 51/51. The RG 1 lows were 25 for the zipper, 42 for the freewheel and 44 for the differential. RG 2 dipped to 44 in the long and head-turn groups.
 
-### 完整应用 · 从点按播放到自然结束
+### Complete playback
 
-保留实际页面、传感器回调和触控板处理，在分解图稳定后通过 USB 注入点按。按页面记录的播放起止标记计时，保留首尾，不混入裁掉两端的重复数据。一代记录对应 S162，二代对应 S203。
+The full app retained the actual page, sensor callbacks and touchpad handling. A tap was injected over USB once the exploded view settled. Page markers delimit playback through its natural end. These windows keep both ends and exclude trimmed duplicates.
 
-| 设备 | 范围 | 平均 FPS | 增幅 | 最慢一秒（帧） | P95 间隔（ms） |
+| Device | Workload | Mean FPS | Change | Worst second (frames) | P95 (ms) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| 一代 RG | 汽车差速器 · S162 | 13.49 → 44.91 | +232.95% | 10 → 40 | 133.65 → 33.41 |
-| 二代 RG | 汽车差速器 · S203 | 14.12 → 47.70 | +237.86% | 12 → 43 | 134.14 → 33.53 |
-| 二代 RG | 发条小车 · S203 | 15.58 → 51.46 | +230.31% | 12 → 45 | 134.11 → 33.53 |
-| 二代 RG | 自行车飞轮 · S203 | 13.76 → 53.47 | +288.46% | 11 → 46 | 134.14 → 33.53 |
+| RG 1 | Differential · S162 | 13.49 → 44.91 | +232.95% | 10 → 40 | 133.65 → 33.41 |
+| RG 2 | Differential · S203 | 14.12 → 47.70 | +237.86% | 12 → 43 | 134.14 → 33.53 |
+| RG 2 | Wind-up car · S203 | 15.58 → 51.46 | +230.31% | 12 → 45 | 134.11 → 33.53 |
+| RG 2 | Bicycle freewheel · S203 | 13.76 → 53.47 | +288.46% | 11 → 46 | 134.14 → 33.53 |
 
-汽车差速器在两代设备上的平均值分别为 44.91 和 47.70 FPS，最慢一秒分别为 40 和 43 帧。两版每次回调最多推进 100 ms，回调过慢会延长实际播放时间，因此各自按完整播放区间计算。
+The differential averaged 44.91 and 47.70 FPS with worst seconds of 40 and 43 frames. Each callback advanced motion by at most 100 ms. Slow callbacks can lengthen playback, so each run uses its own complete interval.
 
-## 数据与复算
+## Reading the data
 
-两款应用均使用 480 × 352 画布和 Ink `0.21.1-rc.20261207115832`。从 Android Perfetto FrameTimeline 中取目标主缓冲图层关联的实际显示帧，排除丢弃帧并去重。统计使用系统合成完成时间。应用交屏次数、游戏判定频率和视频帧率不参与计算。
+Both apps used 480 × 352 and Ink `0.21.1-rc.20261207115832`. Perfetto FrameTimeline provides completion times for distinct displayed frames associated with the target main buffer layer. Dropped frames are excluded. Game logic, submission and video encoding use separate clocks.
 
-- 平均 FPS = 各段间隔数之和 × 10⁹ ÷ 各段间隔总时长（纳秒）。只合并段内间隔。增幅用未取整的均值计算。
-- 最慢一秒取每段内所有完整窗口 `(t, t + 1 秒]` 的最小帧数，起点 `t` 为实际合成时刻。P95 取排序后第 ⌈0.95 × 间隔数⌉ 个间隔。
-- [CSV](data/apps.csv) 保留前后两版的间隔数和总时长，可以复算均值与增幅。最慢一秒和 P95 从原始帧间隔计算，CSV 仅保留结果。设备序列号、原始跟踪、截图及安装包均未收录。
+- FPS is the total interval count × 10⁹ divided by total nanoseconds, pooling only within-segment intervals. Changes use unrounded means.
+- The worst second is the minimum count over complete windows (t, t + 1 s] starting at actual display events. P95 is the sorted interval at rank `ceil(0.95 × N)`.
+- The [original CSV](data/apps.csv) keeps its Chinese headers. Columns 1–6 identify app, device, workload, segment count and builds. Columns 7–11 and 12–16 contain interval count, total nanoseconds, mean FPS, worst second and P95 for each build. Column 17 is the change. Counts and durations let you recompute means and gains. P95 and the worst second require original traces, which are excluded along with serials, screenshots and packages.

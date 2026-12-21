@@ -5,6 +5,8 @@ description: Integrate or evaluate AIUI Canvas Boost in Rokid AIUI .ink pages. U
 
 # AIUI Canvas Boost
 
+**English** · [简体中文](SKILL.zh-CN.md)
+
 Use the bundled ES module for continuous, complete frames. Preserve the user's rendering, timebase, input semantics and page lifecycle.
 
 1. Locate the mounted Canvas, actual pixel dimensions, frame owner, clock, dirty checks, and every `flush`, readback and cancellation site. Check whether the app already has a queue. For a review request, report findings without edits.

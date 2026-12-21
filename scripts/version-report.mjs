@@ -4,11 +4,16 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { combine } from './metrics.mjs'
+import { languageArgs } from './language.mjs'
 
 const scenes = ['input', 'dial', 'lines', 'early', 'mixed', 'rings']
-const labels = [
+const chinese = [
   ['每 250 ms 请求直绘', '表盘 180 刻度', '512 段批量描线', '512 段提前提交', '表盘与 512 段', '四环 96 段'],
   ['每 125 ms 请求直绘', '2,048 格底图', '4,096 段批量描线', '4,096 段提前提交', '底图与 4,096 段', '四环 384 段']
+]
+const english = [
+  ['Direct every 250 ms', '180 dial ticks', 'Batch 512 lines', 'Early submit, 512 lines', 'Dial and 512 lines', 'Rings, 96 segments'],
+  ['Direct every 125 ms', '2,048 background cells', 'Batch 4,096 lines', 'Early submit, 4,096 lines', 'Grid and 4,096 lines', 'Rings, 384 segments']
 ]
 const fmt = n => n.toFixed(2)
 const compare = (a, b) => fmt(a) + ' → ' + fmt(b)
@@ -63,9 +68,13 @@ function values(rows, scene) {
   return ['A', 'B'].map(arm => combine(group.filter(r => r.arm === arm)))
 }
 
-export function table(rows, stress) {
+export function table(rows, stress, lang = 'zh-CN') {
   verifyRuns(rows, stress)
-  const result = ['| 场景 | B 版本 | 合成 FPS（A → B） | 变化 | P95 ms（A → B） | 1% low（A → B） | 提交 FPS（A → B） |',
+  const en = lang === 'en'
+  const labels = en ? english : chinese
+  const result = [en
+    ? '| Workload | Version B | Display FPS (A → B) | Change | P95 ms (A → B) | 1% low (A → B) | Submit FPS (A → B) |'
+    : '| 场景 | B 版本 | 合成 FPS（A → B） | 变化 | P95 ms（A → B） | 1% low（A → B） | 提交 FPS（A → B） |',
     '| --- | --- | ---: | ---: | ---: | ---: | ---: |']
   for (const [i, scene] of scenes.entries()) {
     const [a, b] = values(rows, scene)
@@ -75,10 +84,10 @@ export function table(rows, stress) {
       compare(a.low, b.low), compare(a.submit, b.submit)].join(' | ') + ' |')
   }
   if (rows.length > 48) {
-    result.push('', '分轮合成 FPS（A → B）', '')
+    result.push('', en ? 'Display FPS per run (A → B)' : '分轮合成 FPS（A → B）', '')
     const runs = []
     for (let i = 0; i < rows.length; i += 24) runs.push(rows.slice(i, i + 24))
-    result.push('| 场景 | ' + runs.map((r, i) => (i + 1) + ' · ' + r[0].run).join(' | ') + ' |',
+    result.push((en ? '| Workload | ' : '| 场景 | ') + runs.map((r, i) => (i + 1) + ' · ' + r[0].run).join(' | ') + ' |',
       '| --- |' + ' ---: |'.repeat(runs.length))
     for (const [i, scene] of scenes.entries()) {
       const rates = runs.map(run => compare(...values(run, scene).map(v => v.fps)))
@@ -89,7 +98,7 @@ export function table(rows, stress) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2)
+  const {args, lang} = languageArgs()
   if (args[0] === '--poses') {
     assert.equal(args.length, 2, 'Expected a pose JSON file')
     verifyPoses(JSON.parse(readFileSync(args[1])))
@@ -101,7 +110,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       assert.equal(records.length, 24)
       return records
     })
-    console.log(table(rows, rows[0].stress))
+    console.log(table(rows, rows[0].stress, lang))
   } else {
     for (const stress of [true, false]) {
       for (const id of ['rg', 'rg2']) {
@@ -110,8 +119,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         const data = load('')
         assert.equal(data.length, stress ? 96 : 48)
         verifyPoses(load('-poses'))
-        console.log('### ' + (stress ? '高负载' : '常规负载') + ' · ' + (id === 'rg' ? '一代' : '二代') + ' RG\n')
-        console.log(table(data, stress) + '\n')
+        const title = lang === 'en'
+          ? (stress ? 'Heavy load' : 'Standard load') + ' · ' + (id === 'rg' ? 'RG 1' : 'RG 2')
+          : (stress ? '高负载' : '常规负载') + ' · ' + (id === 'rg' ? '一代' : '二代') + ' RG'
+        console.log('### ' + title + '\n')
+        console.log(table(data, stress, lang) + '\n')
       }
     }
   }

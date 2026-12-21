@@ -1,9 +1,13 @@
 import { mkdirSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve, join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { languageArgs } from './language.mjs'
+import { localizeProject } from './project-language.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const [command, out, order] = process.argv.slice(2)
+const {args, lang} = languageArgs()
+const [command, out, order] = args
+if (args.length > 3) throw new Error('Expected a project, optional output path and optional pixel order')
 if (!['demo', 'bench', 'pixels', 'poses'].includes(command)) throw new Error('Use demo, bench, pixels or poses')
 if (order != null && (command !== 'pixels' || !/^[AB]{2}$/.test(order))) throw new Error('Pixel order: AA, AB, BA or BB')
 const target = resolve(out || join(root, 'dist', command))
@@ -15,14 +19,22 @@ function copy(from, to) {
   copyFileSync(join(root, from), dest)
 }
 // Only the runtime, its licenses and declared fixture inputs enter the generated project.
-for (const file of ['canvas-boost.js', 'LICENSE']) copy(file, file)
-for (const file of ['AGENTS.md', 'app.js', 'app.json']) copy(source + '/' + file, file)
 const page = 'pages/index/index.ink'
-copy(command === 'poses' ? 'tests/inklab/poses.ink' : source + '/' + page, page)
-if (order) {
-  const entry = join(target, page)
-  const input = readFileSync(entry, 'utf8')
-  writeFileSync(entry, input.replace("const order = 'AB'", "const order = '" + order + "'"))
+const files = {
+  'AGENTS.md': readFileSync(join(root, source, 'AGENTS.md')),
+  'app.json': readFileSync(join(root, source, 'app.json')),
+  [page]: readFileSync(join(root, command === 'poses' ? 'tests/inklab/poses.ink' : source + '/' + page), 'utf8')
+}
+if (order) files[page] = files[page].replace("const order = 'AB'", "const order = '" + order + "'")
+localizeProject(files, command, lang)
+mkdirSync(dirname(target), {recursive: true})
+mkdirSync(target)
+for (const file of ['canvas-boost.js', 'LICENSE']) copy(file, file)
+copy(source + '/app.js', 'app.js')
+for (const [name, value] of Object.entries(files)) {
+  const dest = join(target, name)
+  mkdirSync(dirname(dest), {recursive: true})
+  writeFileSync(dest, value, {flag:'wx'})
 }
 if (command !== 'demo') {
   copy('benchmarks/scenes.js', 'scenes.js')
