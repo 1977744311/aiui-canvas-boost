@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>AIUI 进入 60 帧时代 · 社区稿件</title>
+<style>
+:root{color-scheme:light;--ink:#122b24;--soft:#577069;--green:#006047;--line:#d7e3dc;--accent:#c3ff52;--sheet:#f0f5ee;--bg:#fffefa}
+*{box-sizing:border-box}
+html{scroll-padding-top:89px}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+header{background:#071c17;color:#fcfff5;position:sticky;top:0;z-index:2}
+.bar{width:min(1150px,92%);margin:auto;min-height:78px;display:flex;justify-content:space-between;align-items:center;gap:24px}
+.brand{display:flex;align-items:center;font-size:20px;letter-spacing:-.045em;font-weight:750;gap:13px}
+.brand svg{width:34px;height:28px;color:var(--accent);flex-shrink:0}
+#tabs{display:flex;border:1px solid #3e5f52;border-radius:28px;padding:4px;gap:4px}
+button,a.link{cursor:pointer;font-size:15px;font-family:inherit;font-weight:600;line-height:1.4;text-decoration:none;text-align:center;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 14px;border:1px solid var(--line);color:var(--green);background:transparent;border-radius:9px;transition:background .13s ease-out, color .13s ease-out}
+#tabs button{border:0;color:#c4dbd1;border-radius:24px;min-width:143px;padding:8px 20px}
+#tabs [aria-pressed="true"]{background:var(--accent);color:var(--ink)}
+#tabs [aria-pressed="false"]:hover{background:#1f3b33}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #1aa671;outline-offset:4px}
+button:hover,a.link:hover{background:#e5f2e8}
+.wrap{width:min(1150px,92%);margin:0 auto;padding:54px 0 108px;display:grid;grid-template-columns:minmax(0,745px) minmax(314px,1fr);gap:clamp(44px,6vw,95px);align-items:start}
+main,article,aside{min-width:0}
+.byline{display:flex;align-items:center;gap:12px;color:var(--soft);font-weight:600;font-size:14px}
+.byline span:first-child{color:var(--green);font-size:15px}
+.byline:before{content:'';display:block;width:28px;height:3px;background:var(--green)}
+.byline i{height:14px;width:1px;background:#9daf9e}
+h1{font-size:clamp(36px,4.1vw,57px);line-height:1.23;letter-spacing:-.047em;margin:18px 0 35px;font-weight:800;text-wrap:balance}
+.body{font-size:18px;line-height:1.95;overflow-wrap:anywhere}
+.body p{margin:0 0 1.18em}
+.body h2{font-weight:780;font-size:clamp(24px,2.15vw,30px);margin:1.96em 0 .74em;line-height:1.48;letter-spacing:-.035em;text-wrap:pretty}
+.body h2:before{content:'';display:block;width:35px;height:4px;background:#18ae74;margin-bottom:14px}
+.body strong{color:#094832;font-weight:700}
+.body ul,.body ol{padding-left:1.5em;margin:0 0 1.6em}
+.body li{padding-left:.27em;margin:.38em 0}
+.body li::marker{color:var(--green);font-weight:650}
+a{color:#00634b;text-decoration-line:underline;text-decoration-color:#81b8a1;text-underline-offset:.24em;text-decoration-thickness:1px}
+a:hover{color:#008361}
+pre,code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{font-size:.87em;padding:.12em .29em;color:#00593f;border-radius:4px;background:#e5f0ea}
+pre{background:#08221d;padding:22px 24px;overflow:auto;border-radius:11px;color:#e1ffe8;line-height:1.59;margin:24px 0 30px;tab-size:2}
+pre code{color:inherit;background:none;padding:0;font-size:.81em}
+figure{margin:2em 0 2.05em;break-inside:avoid}
+figure img,video{display:block;width:100%;height:auto;border-radius:10px}
+figure a{display:block}
+.film{padding:22px 0;background:#eaf0e8;border-radius:10px}
+video{max-width:382px;aspect-ratio:3/4;margin:auto;outline:0;background:#071c17}
+figcaption{font-size:14px;line-height:1.7;margin:15px 12px 0;color:var(--soft);text-align:center}
+table{font-size:.92em;border-spacing:0;border-collapse:collapse;width:100%;margin:1.5em 0;line-height:1.6}
+td,th{padding:14px 12px;text-align:right;border-bottom:1px solid var(--line)}
+th{color:#fff;background:#104538}
+td:first-child,th:first-child{text-align:left}
+tr:nth-child(even) td{background:#f1f6f1}
+aside{border-left:1px solid var(--line);padding-left:30px;position:sticky;top:107px;max-height:calc(100svh - 119px);overflow-y:auto;scrollbar-width:thin;padding-right:6px}
+aside h2{font-size:14px;margin:0;line-height:1.5;letter-spacing:.07em;color:var(--soft)}
+.headline{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.headline span{font-size:12px;font-weight:600;color:#5d7467}
+.cover{display:block;margin:0 0 16px;border-radius:10px;overflow:hidden;background:#071916}
+.cover img{width:100%;height:auto;display:block}
+.cover.portrait{display:flex;justify-content:center;background:#eaf1e8}
+.cover.portrait img{width:auto;max-width:100%;max-height:244px;aspect-ratio:3/4}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.actions button{padding:11px 6px;min-width:0}
+button.main{grid-column:span 2;background:var(--green);color:#fff;border-color:transparent}
+button.main:hover{background:#0b7758}
+button svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.7;fill:none}
+.note{font-size:13px;color:var(--soft);line-height:1.7;margin:12px 0 0}
+.rail{margin:23px 0 15px;padding-top:20px;border-top:1px solid var(--line)}
+.rail h3{font-size:17px;margin:0 0 7px}
+.rail p{font-size:14px;line-height:1.7;color:var(--soft);margin:6px 0 11px}
+.rail div a{display:flex;align-items:baseline;justify-content:space-between;font-weight:500;text-decoration:none;padding:7px 0;gap:7px;line-height:1.3;font-size:14px}
+.rail div a:hover{text-decoration:underline}
+.rail small{font-family:ui-monospace,monospace;color:var(--soft);font-size:12px}
+.rail a.link{width:100%;margin-top:14px;font-size:14px}
+.end{border-top:1px solid var(--line);display:flex;align-items:baseline;gap:15px;margin-top:44px;padding-top:25px;font-size:14px}
+.end a{margin-left:auto}
+#notice{position:fixed;left:50%;transform:translate(-50%,8px);bottom:30px;margin:auto;font-size:15px;box-shadow:0 3px 20px #07191622;border-radius:8px;padding:13px 22px;background:#113a2c;color:white;visibility:hidden;z-index:5;max-width:90%;width:max-content;opacity:0;transition:opacity .15s ease-out,transform .15s ease-out}
+#notice.show{visibility:visible;opacity:1;transform:translate(-50%,0)}
+dialog{border:1px solid var(--line);border-radius:12px;width:min(640px,94vw);padding:25px;color:var(--ink)}
+dialog::backdrop{background:#061c18b8}
+textarea{display:block;width:100%;min-height:240px;margin:10px 0 15px;font:15px/1.7 inherit;padding:12px}
+[hidden]{display:none!important}
+@media(max-width:950px){
+  .wrap{gap:34px;grid-template-columns:minmax(0,1fr) 279px}
+  aside{padding-left:20px}
+  .body{font-size:17px}
+  td,th{padding:10px 5px}
+}
+@media(max-width:780px){
+ .bar,.wrap{width:min(90%,640px)}
+ .bar{min-height:65px;gap:13px}
+ .brand{font-size:17px;gap:9px}
+ #tabs button{padding:8px 13px;min-width:0}
+ .wrap{display:flex;flex-direction:column;gap:24px;padding:26px 0 65px}
+ aside{display:flex;flex-flow:column;position:static;max-height:none;order:-1;padding:0;width:100%;border-left:none;border-bottom:1px solid var(--line);padding-bottom:18px;overflow:visible}
+ .cover,.headline,.note{display:none}
+ .actions{display:flex;justify-content:stretch;gap:6px}
+ .actions button{font-size:14px;line-height:1.5;flex:1 1 34%;padding:10px 3px}
+ .actions button.main{flex:1.2 0 37%;order:-1}
+ #rich svg{display:none}
+ .rail{padding:0;border:0;margin:0}
+ .rail h3,.rail p,.rail a.link,.rail div{display:none}
+ .rail div{padding-top:10px}
+ .rail div a{padding:9px 0;font-size:15px}
+ .rail a.mobile{font-size:14px;line-height:1.6;display:flex;justify-content:space-between;cursor:pointer;margin:16px 0 0;text-decoration:none}
+ .rail div[data-open]{display:block}
+ .rail div[data-open]+a.link{display:inline-flex}
+ .actions #plain{order:1}
+ main{width:100%}
+ h1{margin-top:13px;margin-bottom:22px;font-size:clamp(30px,7.7vw,45px)}
+ .body{line-height:1.86}
+ .body h2{font-size:24px}
+ table{font-size:14px;line-height:1.54;table-layout:fixed}
+ td:first-child,th:first-child{width:40%}
+ pre{padding:16px 13px;white-space:pre-wrap;overflow-wrap:anywhere}
+ .film{padding:12px}
+ .byline{font-size:13px}
+ .end{flex-wrap:wrap;gap:6px}
+ .end button,.end a{font-size:14px}
+ .end button{padding:10px}
+}
+@media(min-width:781px){.rail a.mobile{display:none}}
+@media(max-width:555px){.brand span{display:none}.brand svg{width:28px}#tabs{flex:1;max-width:333px;gap:0}#tabs button{flex:1;padding:7px 0;font-size:14px}.bar{gap:16px}.actions button{font-size:13px}.actions button.main{flex:1 0 38%}}
+@media(max-width:355px){.body{font-size:16px}.body h2{font-size:21px}.wrap,.bar{width:91%}.actions button{font-size:12px}.end button{font-size:12px}.note{font-size:12px}.end{gap:4px}}
+@media print{header,aside,.end,.film,#notice{display:none!important}.wrap{display:block;width:100%;padding:0}.body{font-size:12pt}a{text-decoration:none}h1,h2{break-after:avoid}figure{max-width:140mm;margin:12pt auto}pre{white-space:pre-wrap;color:inherit;background:white}}
+
+#article-rstar .body figure{margin:30px auto 20px;max-width:550px}
+#article-rstar .body figcaption{margin:0 0 14px}
+#article-rstar .body figure img{border-radius:12px}
+#article-rstar .body p{margin-bottom:1em}
+.shortmode .note{display:block}
+.shortmode .actions .main{grid-column:1/-1}
+.shortmode #coverlink img{max-height:206px}
+.shortmode .rail{padding-top:15px;margin:15px 0}
+.shortmode .rail div a{padding:6px 0}
+#tabs button{min-width:125px}
+@media(max-width:780px){
+  #tabs button{min-width:0;font-size:14px;padding:8px 12px}
+  .cover.portrait{display:none}
+  .shortmode .actions .main{flex-basis:38%}
+  .shortmode .rail{margin:0;padding:0}
+  .shortmode .note{display:none}
+  #article-rstar .body figure{margin-top:14px}
+  #article-rstar .body figcaption{font-size:13px}
+  pre{font-size:14px}
+}
+@media(max-width:555px){
+  #tabs button{font-size:13px;padding:8px 0}
+  #tabs{max-width:none}
+  .bar{gap:12px}
+}
+@media(max-width:355px){
+ .brand{display:none}
+ #tabs button{font-size:12px}
+}
+</style>
+</head>
+<body id="top">
+<header><div class="bar">
+<div class="brand" aria-label="AIUI Canvas Boost"><svg viewBox="0 0 66 54" stroke-width="4.2" fill="none" aria-hidden="true"><rect x="3" y="3" width="47" height="35" rx="6" stroke="#51e7a9"/><rect x="16" y="15" width="47" height="35" rx="6" stroke="currentColor" fill="#071c17"/></svg><span>AIUI Canvas Boost</span></div>
+<nav id="tabs" aria-label="切换稿件"><button type="button" data-key="dev" aria-pressed="true">开发者论坛</button><button type="button" data-key="rstar" aria-pressed="false">R 星长图</button><button type="button" data-key="article" aria-pressed="false">R 星长文</button></nav>
+</div></header>
+<div class="wrap">
+<main>
+<div class="byline"><span>Steven</span><i></i><span id="channel">开发者论坛 · 已发布</span></div>
+<article id="article-dev" ><h1>AIUI 进入 60 帧时代</h1><div class="body"><p>《出招吧！》里，小寒对绵绵。第 5 合，绵绵选了「挡」。小寒腾空、翻身，一记「千风斩」，屏幕上打出一个「破」字。</p>
+<p>我最想让玩家看清的，恰好是「挡」和「破」之间那一下转身。</p>
+<p>大家好，我是 Steven。《出招吧！》是我在 Rokid AIUI 眼镜上做的武侠卡牌对战游戏。歪头选牌，点头出招。为了让两位侠客打得更流畅，我从游戏里拆出了一套 Canvas 画面调度代码，叫 <a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost">AIUI Canvas Boost</a>，现在按 MIT 协议开源了。</p>
+<p><strong>一代眼镜上，《出招吧！》双人对战从 17.11 跑到 42.37 FPS。后来做实时 3D 菜单，练习菜单切换这一段跑到了 59.11 FPS。</strong> 要说怎么做到的，得先回到那两个对不上的计数器。</p>
+<h2>应用画了 21 帧，系统怎么只合成了 11 帧？</h2>
+<p>我把早期的七侠首页搬回来，在一代 RG 上重跑。两位侠客同屏，每 9 秒换一组。旧版应用每秒完成 21.16 帧。对齐 Android 的系统合成记录，只有 11.05 FPS。应用完成一次绘制，系统未必会单独合成一张新画面。</p>
+<p>我先试了最直观的办法。保留旧调度，只换新版 3D 绘制代码。结果从 11.05 到 11.50，几乎没动。</p>
+<p>于是我固定新版 3D、全彩高画质和 480 × 352 的画布，两次都用 <code>requestAnimationFrame</code> 跟随刷新。区别在于怎么把画面交出去。</p>
+<ul>
+<li><strong>直绘</strong>，每次直接在页面画布上画，平均 27.10 FPS。</li>
+<li><strong>双缓冲</strong>，让两张离屏画布轮流工作，平均 47.45 FPS。</li>
+<li>把顺序倒过来再测，双缓冲跑了 132 秒，平均 47.39 FPS。</li>
+</ul>
+<p>前两组各跑了 66 秒。用的都是同一份角色模型，画质始终是高档。这个双缓冲版本就是 Boost 的前身。<a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/blob/main/reports/results.zh-CN.md">首页逐组结果</a> · <a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/blob/main/reports/data/menu.json">每一次合成的时间间隔</a></p><figure class="film"><video playsinline preload="metadata" controls aria-label="两种交帧方式的首秒节奏，按实测间隔重绘，8 倍慢放。" src="附件/出招吧-合成间隔慢放.mp4"></video><figcaption>两种交帧方式的首秒节奏，按实测间隔重绘，8 倍慢放。</figcaption></figure>
+<h2>回到擂台，我最想看到的数字是 0</h2>
+<p>看<a target="_blank" rel="noreferrer" href="https://vip.rokid.com/desk/post?postId=169571">《出招吧！》的同局对比</a>时，留意小寒在半空中的转身。如果两张画面隔了 100 毫秒，已经过去了约 6 个 60 Hz 的刷新周期。对一个转瞬即逝的动作，这比平均帧率低一点更容易察觉。</p>
+<figure><a href="配图/01-出招吧对战.png" target="_blank" rel="noopener"><img src="配图/01-出招吧对战.png" alt="《出招吧！》一代 RG 双人对战，整版优化前后平均 17.11 和 42.37 FPS。"></a></figure>
+<p><strong>旧版 4 场，6,002 个画面间隔里有 66 个超过 100 毫秒。优化版 16 场，58,955 个间隔里一次也没测到。</strong></p>
+<p>视频里是小寒对绵绵。帧率另跑了一组一代 RG 离线对战。老猫对老猫、绵绵对绵绵，固定出牌，单绿和全彩都测。去掉开场建缓存的 12 帧，保留热机和慢帧。真实网络、语音和头部传感器没有计入。</p>
+<p>对战还改了 Wasm 场景队列、角色模型复用、特效采样和自动画质。<strong>2.48 倍是整版的结果。</strong> 热机后有一场全彩双绵绵，最慢一秒仍只有 20 帧。<a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/blob/main/reports/history.zh-CN.md">对战报告与复算方法</a></p>
+<h2>两张画布轮着画，玩家刚换牌怎么办？</h2>
+<p>要跟上 60 Hz，每隔约 16.7 毫秒就要准备好一张新画面。Canvas Boost 把上一张的处理和下一张的准备尽量叠在一起。默认流程是这样的。</p>
+<ol>
+<li>先在离屏画布 A 上画好第 1 帧。</li>
+<li>下一次刷新回调里，先对 A 调用 <code>flush()</code>。紧接着在另一个任务里，脚本往 B 写入第 2 帧的绘制指令。</li>
+<li>把 A 贴到页面画布并提交。下一轮，A 和 B 交换工作。</li>
+</ol>
+<figure><a href="配图/02-交帧顺序.png" target="_blank" rel="noopener"><img src="配图/02-交帧顺序.png" alt="Canvas Boost 默认双缓冲流程。上一帧交给页面，另一张画布准备下一帧。"></a></figure>
+<p>队列只留一张待交的画面。正常连续播放时，画好的帧要多等一轮。两张 480 × 352 的 RGBA 画布，仅像素就要约 1.29 MiB，快照和运行时开销另算。</p>
+<p>假设光标还在「挡」，你歪头选了「闪」。如果下一帧交出去的仍是「挡」，动画再顺，你也会怀疑刚才有没有选中。</p>
+<p>所以我给库留了一个入口。<strong>先修改选牌状态，再调用 <code>this.loop.requestImmediate()</code>。</strong> 下一次调度会丢掉排队的旧画面，直接画新状态。要测跟手程度，还得单独看从输入到新画面的用时。</p>
+<h2>标题里的 60 帧，在哪儿能跑到？</h2>
+<p>先看《出招吧！》。我在同一副一代 RG 上跑了 20 段实时 3D 菜单测试。全彩和单绿各 10 段，脚本切换选项、模拟转头，自动画质。各段平均在 <strong>36.35 到 59.11 FPS</strong> 之间。</p>
+<p>全彩练习菜单切换这段测了 14 秒，平均 <strong>59.11 FPS</strong>，最慢的连续 5 秒仍有 <strong>58.8 FPS</strong>。同一轮切换全彩擂台菜单，平均只有 36.35 FPS。一个游戏里，换一页就能差这么多。</p>
+<figure><a href="配图/03-实时菜单20段.png" target="_blank" rel="noopener"><img src="配图/03-实时菜单20段.png" alt="《出招吧！》实时 3D 菜单离线测试版的 20 段完整结果。"></a></figure>
+<p>再看我的另一款眼镜游戏《整活派对》。在「接住接住」里，苹果往下掉，篮子接住就加一分。<strong>画面可以每秒更新近 60 次，接没接住仍按每秒 30 次判定。</strong> 两次判定之间，按经过的时间把苹果画在中间的位置。多画一帧，苹果离篮子近一点，分数不会多算一次。</p>
+<p>我把 Canvas Boost v0.1.0 适配进测试版，还加了动作平滑和贴图复用。下面是首发版到优化测试版的全彩数据，单位为系统合成 FPS。</p>
+<table>
+<thead>
+<tr>
+<th>《整活派对》</th>
+<th style="text-align:right">一代 RG</th>
+<th style="text-align:right">二代 RG</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>17 款游戏稳定期</td>
+<td style="text-align:right">23.25 → 59.32</td>
+<td style="text-align:right">19.89 → 59.59</td>
+</tr>
+<tr>
+<td>24 项连续，含切页和加载</td>
+<td style="text-align:right">23.06 → 58.68</td>
+<td style="text-align:right">19.29 → 59.34</td>
+</tr>
+</tbody>
+</table>
+<p>每项测 8 秒，稳定期去掉首秒。连续测量保留首秒、切页和加载，排除应用启动。一代优化版最慢一秒，稳定期有 56 帧，连续测只有 39 帧。<a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/blob/main/reports/apps.zh-CN.md">两代真机报告</a> · <a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/blob/main/reports/data/apps.csv">原始统计表</a></p>
+<p>如果你在做仪表盘，还可以省下一笔。指针在动，底下的刻度每帧都要重画吗？我拿 2,048 格底图加一个活动指针做了<a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/blob/main/reports/versions.zh-CN.md">独立库的版本对照</a>。两边都开双缓冲，v0.1.0 每帧重画底图，v0.4.0 复用底图。一代从 40.50 到 59.57 FPS，二代从 42.48 到 59.64 FPS。</p>
+<h2>开源以后，别人怎么用？</h2>
+<p><a target="_blank" rel="noreferrer" href="https://vip.rokid.com/desk/post?postId=169571&amp;replyId=253882">爱玩的老乔在《出招吧！》评论区</a>分享了他的三次测试。自己的游戏原版约 30 帧，接入 Boost 选直绘也约 30 帧，打开双缓冲后，他说「稳定59.8了」。这组数字来自老乔的自测。</p>
+<p><a target="_blank" rel="noreferrer" href="https://github.com/EasonZhu1997/AIUI-Mono3D/blob/1be52e01291440b057e45ccde9a95ae3c020d9f0/lib/showcase.js">Mono3D 的模型展示模块</a>也接入了 Boost。他们在一代 RG 上测带高光的四环，19.92 → 53.86 FPS。换成实时计算整匹马的网格，只从 4.03 到 4.21 FPS。</p>
+<p>我更推荐读他们的 <a target="_blank" rel="noreferrer" href="https://github.com/EasonZhu1997/AIUI-Mono3D/blob/1be52e01291440b057e45ccde9a95ae3c020d9f0/reports/rg-comparison.md">Misa 跟练对照</a>。保留局部缓存再开全屏双缓冲，从读姿态到页面提交返回，中位耗时多了约 19 到 25 毫秒。他们参考 Boost 和 <a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-chuzhao3d">Chuzhao3D</a> 的思路，自行做了局部快照和姿势预加载。在他们的模拟转头测试里，「无跳开合」超过 25 毫秒的间隔从 312 次降到 36 次，少了 88.5%。</p>
+<h2>拿自己最卡的那一页试试</h2>
+<p>用 AIUI Studio 打开仓库里的 <a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/tree/main/examples/demo">examples/demo</a>，轻点或按 Enter 就能切换直绘和双缓冲。v0.4.0 核心只有一个约 15 KB 的 JS 文件，没有运行时依赖。2D 游戏、实时图表和用 Canvas 画的 3D 场景都可以接。</p>
+<p>已有页面把 <code>canvas-boost.js</code> 和 <code>LICENSE</code> 放到 <code>lib/</code>。以 <code>pages/index/index.ink</code> 为例，假设画布 ID 为 <code>scene</code>，现有整帧绘制方法叫 <code>drawFrame</code>。在 <code>&lt;script setup&gt;</code> 里合并下面的代码，停掉这张画布原来的刷新循环。</p>
+<pre><code class="language-js">import wx from 'wx'
+import { createRenderer } from '../../lib/canvas-boost.js'
+
+export default {
+  onReady() {
+    this.loop = createRenderer({
+      context: wx.createCanvasContext('scene'),
+      width: 480, height: 352,
+      doubleBuffer: true
+    })
+    this.loop.start((ctx, dt, seconds) =&gt; {
+      this.drawFrame(ctx, dt, seconds)
+    })
+  },
+  onHide() { this.loop?.pause() },
+  onShow() { this.loop?.resume() },
+  onUnload() { this.loop?.destroy() }
+}
+</code></pre>
+<p>每次用传入的 <code>ctx</code> 同步画完整帧，清屏和提交交给 Boost。<code>dt</code> 和 <code>seconds</code> 的单位都是秒。开双缓冲后，检查 <code>this.loop.getStats()</code>。如果 <code>mode</code> 是 <code>direct</code>，看 <code>fallback</code> 找回退原因。<a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/blob/main/README.zh-CN.md#%E5%BF%AB%E9%80%9F%E6%8E%A5%E5%85%A5">可运行的完整页面</a> · <a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/blob/main/skills/aiui-canvas-boost/SKILL.zh-CN.md">接入 Skill</a></p>
+<p>最后再看一眼示例左下角。那个数字是应用提交速率。要复测显示端，固定画质和动作，关掉投屏录屏，只切换 <code>doubleBuffer</code>，按直绘、双缓冲、双缓冲、直绘的顺序跑，再反序复测。</p>
+<p>我用 Android <a target="_blank" rel="noreferrer" href="https://perfetto.dev/docs/data-sources/frametimeline">Perfetto FrameTimeline</a> 找到应用主图层对应的实际合成帧，去重、排除丢弃帧，用各段的间隔总数除以总秒数。这个结果反映画面合成，镜片到人眼的延迟还要另测。<a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/blob/main/benchmarks/README.zh-CN.md">采集与复算步骤</a></p>
+<p><strong><a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost">AIUI Canvas Boost</a> 和 Chuzhao3D 都已被 <a target="_blank" rel="noreferrer" href="https://github.com/yodaos-project/awesome-aiui/pull/12#issuecomment-7890291479">Awesome AIUI 收录</a>。</strong> 谢谢维护者专门提到了直绘和双缓冲的真机对照，也谢谢每一位拿自己应用复测的朋友。</p>
+<p>也想给 AIUI 团队提个小建议。能不能让调试面板把「应用每秒提交多少帧」和「系统每秒合成多少帧」并排显示？这样，下一个看到 21 和 11 的人，就能少绕一点路。</p>
+<p>如果你也试了，欢迎在评论区或 <a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/issues">GitHub Issues</a> 留下眼镜代数、场景、直绘和双缓冲各跑多少帧，再说说操作跟不跟手。尤其想看打开双缓冲后反而变慢的例子。</p>
+</div></article><article id="article-rstar" hidden><h1>AIUI 进入 60 帧时代</h1><div class="body"><p>少侠，小寒使出「千风斩」时的翻身，你看清了吗？</p>
+<p>一代眼镜离线实测，《出招吧！》双人对战从平均 17 帧跑到 42 帧。那 60 帧在哪儿？我把两款游戏的真机成绩画在了图里。</p>
+<p>我也把这套画面加速方法开源了，叫 AIUI Canvas Boost。代码和测法放在评论区。</p>
+<p>智能体商店搜「出招吧！」，歪头选牌，点头出招。面对小寒这一刀，你选「挡」「返」还是「闪」？</p>
+<figure><figcaption>图文帖用完整长图或四张分图，二选一。</figcaption><a href="02-R星社区长图.png" target="_blank" rel="noopener"><img alt="AIUI 进入 60 帧时代。小寒和绵绵的游戏实测长图。" src="02-R星社区长图.png"></a></figure></div></article><article id="article-article" hidden><h1>AIUI 进入 60 帧时代</h1><div class="body"><p>少侠，先看《出招吧！》第 5 合。绵绵出了「挡」，小寒一记「千风斩」，最后蹦出来一个「破」字。</p>
+<p><strong>这次别看谁赢，盯住小寒腾空转身的那一下。</strong></p>
+<p>我把同一副眼镜、同一局对战的两次录屏放在了一起。上面是旧版，下面是新版，双方连出牌顺序都一样。六回合视频拖到 <strong>第 29 秒</strong> 就能看到。</p><figure class="film"><video playsinline preload="metadata" controls aria-label="小寒对绵绵，旧版在上，新版在下。第 5 合从 24.7 秒开始。" src="附件/出招吧-六回合同局对比.mp4"></video><figcaption>小寒对绵绵，旧版在上，新版在下。第 5 合从 24.7 秒开始。</figcaption></figure>
+<p>大家好，我是 Steven。《出招吧！》是我做的一款 Rokid AIUI 眼镜武侠卡牌游戏。歪头选牌，点头出招。小寒下落只要一瞬间，想让少侠看清这一瞬间，我却在画面上折腾了好一阵子。</p>
+<h2>这回，最让我高兴的数字是 0</h2>
+<p>单独拿一代眼镜测了多场双人对战。老猫打老猫，绵绵打绵绵，单绿、全彩都跑。优化前平均 <strong>17.11 帧</strong>，优化后 <strong>42.37 帧</strong>。</p>
+<p>还有一个数字。两张画面之间要是隔了十分之一秒，小寒的转身就可能看着像跳了一截。旧版测了 4 场，超过这个间隔的有 66 次。新版测了 16 场，<strong>一次也没碰到</strong>。</p>
+<figure><a href="配图/01-出招吧对战.png" target="_blank" rel="noopener"><img src="配图/01-出招吧对战.png" alt="《出招吧！》离线对战实测。计时和同局演示视频分开采集。"></a></figure>
+<p>这次一起改了模型、特效、画质和画面提交方式。视频给大家看动作，帧率用眼镜系统的合成记录单独算。<a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/blob/main/reports/history.zh-CN.md">测试细节在这里</a></p>
+<h2>那 60 帧在哪儿？</h2>
+<p>还在《出招吧！》里。一代眼镜上，全彩练习菜单来回切换，测了 14 秒，平均 <strong>59.11 帧</strong>。把最慢的连续 5 秒单拎出来，平均也有 <strong>58.8 帧</strong>。</p>
+<p>我把这轮实时 3D 菜单测试的 20 段都放在图里。最慢的一段是全彩擂台切换，平均 36.35 帧。进了擂台，两个人同时出招，还有风刃和特效要画，负担又不同了。</p>
+<figure><a href="配图/03-实时菜单20段.png" target="_blank" rel="noopener"><img src="配图/03-实时菜单20段.png" alt="《出招吧！》实时 3D 菜单测试版。全彩和单绿各跑了 10 段，数字为每秒平均合成帧数。"></a></figure>
+<p>这些画面变顺，有个小窍门。准备两张画布，眼镜还在处理上一张时，游戏就能在另一张上画下一帧。可你刚把「挡」换成「闪」，就可以丢掉排队的旧画面，先把「闪」画出来。</p>
+<p>我把这套做法从《出招吧！》里拆了出来，起名叫 <strong><a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost">AIUI Canvas Boost</a></strong>。</p>
+<p>后来在我的另一款游戏《整活派对》里，我也用上了它。玩「接住接住」，苹果落得更顺了，落地的时间没变，接住一次也只加一分。游戏还是每秒判定 30 次，两次判定之间，多画出苹果往下落的过程。</p>
+<p>加上动作平滑和贴图复用，优化测试版 17 款游戏全彩稳定期平均跑到了一代 <strong>59.32 帧</strong>、二代 <strong>59.59 帧</strong>。把切页和加载也算上，24 项连着跑，分别是 58.68 和 59.34 帧。<a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost/blob/main/reports/apps.zh-CN.md">两代眼镜实测</a></p>
+<h2>没想到，《出招吧！》评论区又多了一份测试</h2>
+<p><a target="_blank" rel="noreferrer" href="https://vip.rokid.com/desk/post?postId=169571&amp;replyId=253882">爱玩的老乔</a>拿自己的游戏试了三遍。原版大约 30 帧，接入 Boost 选直绘，还是 30 帧左右。打开双缓冲，他回来留了句「稳定59.8了」。</p>
+<p><a target="_blank" rel="noreferrer" href="https://github.com/EasonZhu1997/AIUI-Mono3D/blob/1be52e01291440b057e45ccde9a95ae3c020d9f0/reports/rg-comparison.md">Mono3D 团队</a>也把 Boost 用在模型展示里。做跟练时，他们更在意转头跟不跟手，自己做了局部缓存和姿势预加载。模拟转头测试里，「无跳开合」超过 25 毫秒的画面间隔从 312 次降到了 36 次。</p>
+<p>既然藏不住，干脆把代码、例子和测法都贡献出来，大家一起用。现在 <a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-canvas-boost">Canvas Boost</a> 和从《出招吧！》里走出来的 <a target="_blank" rel="noreferrer" href="https://github.com/1977744311/aiui-chuzhao3d">Chuzhao3D</a> 都已经被 <a target="_blank" rel="noreferrer" href="https://github.com/yodaos-project/awesome-aiui/pull/12#issuecomment-7890291479">Awesome AIUI 收录</a>了。</p>
+<p><strong>想亲眼看看这记「千风斩」？</strong></p>
+<p>在 Rokid 智能体商店搜「出招吧！」，选「实时 3D」，进「擂台 → 天下擂 → 开始匹配」。选到小寒，先别急着确认。等他打完一记快打，下一招就是「千风斩」。</p>
+<p>轮到你替绵绵出牌了。面对这一记「千风斩」，你会把「挡」换成哪张牌？</p>
+</div></article>
+<div class="end"><button data-copy="rich">复制带格式正文</button><button data-copy="plain">复制纯文字</button><a href="#top" id="back">回顶部 ↑</a></div>
+</main>
+<aside aria-label="发布素材">
+<div class="headline"><h2>社区发布稿</h2><span>本地预览</span></div>
+<a id="coverlink" class="cover" href="配图/00-封面横版.png" target="_blank" rel="noopener"><img id="cover" alt="小寒与绵绵的文章封面" src="配图/00-封面横版.png"></a>
+<div class="actions">
+<button id="rich" type="button" class="main" data-copy="rich"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2.8"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></svg>复制带格式正文</button>
+<button type="button" id="copyTitle" data-copy="title">复制标题</button><button type="button" id="plain" data-copy="plain">复制纯文字</button>
+</div>
+<p class="note" id="copyHint">正文不含标题、配图和视频。图片与视频需要在社区编辑器里单独上传。</p>
+<section class="rail">
+<h3>投稿素材</h3><p id="tip"></p>
+<a class="mobile" id="expand" href="#assets" role="button" aria-expanded="false"><span>封面、视频与投稿说明</span><span id="symbol">＋</span></a>
+<div id="assets"></div>
+<a class="link" id="editor" href="https://forum.rokid.com/post/detail/4043" target="_blank" rel="noopener noreferrer">查看已发布的帖子 ↗</a>
+</section>
+</aside>
+</div>
+<div id="notice" role="status" aria-live="polite"></div>
+<dialog id="manual"><strong>请复制选中的文字</strong><p>浏览器没有开放剪贴板权限，可用系统复制功能。</p><textarea id="manualtext" readonly aria-label="稿件文字"></textarea><form method="dialog"><button>完成</button></form></dialog>
+<script>
+'use strict';
+const texts={"dev": "《出招吧！》里，小寒对绵绵。第 5 合，绵绵选了「挡」。小寒腾空、翻身，一记「千风斩」，屏幕上打出一个「破」字。\n\n我最想让玩家看清的，恰好是「挡」和「破」之间那一下转身。\n\n大家好，我是 Steven。《出招吧！》是我在 Rokid AIUI 眼镜上做的武侠卡牌对战游戏。歪头选牌，点头出招。为了让两位侠客打得更流畅，我从游戏里拆出了一套 Canvas 画面调度代码，叫 AIUI Canvas Boost，现在按 MIT 协议开源了。\n\n一代眼镜上，《出招吧！》双人对战从 17.11 跑到 42.37 FPS。后来做实时 3D 菜单，练习菜单切换这一段跑到了 59.11 FPS。要说怎么做到的，得先回到那两个对不上的计数器。\n\n【应用画了 21 帧，系统怎么只合成了 11 帧？】\n\n我把早期的七侠首页搬回来，在一代 RG 上重跑。两位侠客同屏，每 9 秒换一组。旧版应用每秒完成 21.16 帧。对齐 Android 的系统合成记录，只有 11.05 FPS。应用完成一次绘制，系统未必会单独合成一张新画面。\n\n我先试了最直观的办法。保留旧调度，只换新版 3D 绘制代码。结果从 11.05 到 11.50，几乎没动。\n\n于是我固定新版 3D、全彩高画质和 480 × 352 的画布，两次都用 requestAnimationFrame 跟随刷新。区别在于怎么把画面交出去。\n\n• 直绘，每次直接在页面画布上画，平均 27.10 FPS。\n• 双缓冲，让两张离屏画布轮流工作，平均 47.45 FPS。\n• 把顺序倒过来再测，双缓冲跑了 132 秒，平均 47.39 FPS。\n\n前两组各跑了 66 秒。用的都是同一份角色模型，画质始终是高档。这个双缓冲版本就是 Boost 的前身。\n\n【回到擂台，我最想看到的数字是 0】\n\n看《出招吧！》的同局对比时，留意小寒在半空中的转身。如果两张画面隔了 100 毫秒，已经过去了约 6 个 60 Hz 的刷新周期。对一个转瞬即逝的动作，这比平均帧率低一点更容易察觉。\n\n旧版 4 场，6,002 个画面间隔里有 66 个超过 100 毫秒。优化版 16 场，58,955 个间隔里一次也没测到。\n\n视频里是小寒对绵绵。帧率另跑了一组一代 RG 离线对战。老猫对老猫、绵绵对绵绵，固定出牌，单绿和全彩都测。去掉开场建缓存的 12 帧，保留热机和慢帧。真实网络、语音和头部传感器没有计入。\n\n对战还改了 Wasm 场景队列、角色模型复用、特效采样和自动画质。2.48 倍是整版的结果。热机后有一场全彩双绵绵，最慢一秒仍只有 20 帧。\n\n【两张画布轮着画，玩家刚换牌怎么办？】\n\n要跟上 60 Hz，每隔约 16.7 毫秒就要准备好一张新画面。Canvas Boost 把上一张的处理和下一张的准备尽量叠在一起。默认流程是这样的。\n\n1. 先在离屏画布 A 上画好第 1 帧。\n2. 下一次刷新回调里，先对 A 调用 flush()。紧接着在另一个任务里，脚本往 B 写入第 2 帧的绘制指令。\n3. 把 A 贴到页面画布并提交。下一轮，A 和 B 交换工作。\n\n队列只留一张待交的画面。正常连续播放时，画好的帧要多等一轮。两张 480 × 352 的 RGBA 画布，仅像素就要约 1.29 MiB，快照和运行时开销另算。\n\n假设光标还在「挡」，你歪头选了「闪」。如果下一帧交出去的仍是「挡」，动画再顺，你也会怀疑刚才有没有选中。\n\n所以我给库留了一个入口。先修改选牌状态，再调用 this.loop.requestImmediate()。下一次调度会丢掉排队的旧画面，直接画新状态。要测跟手程度，还得单独看从输入到新画面的用时。\n\n【标题里的 60 帧，在哪儿能跑到？】\n\n先看《出招吧！》。我在同一副一代 RG 上跑了 20 段实时 3D 菜单测试。全彩和单绿各 10 段，脚本切换选项、模拟转头，自动画质。各段平均在 36.35 到 59.11 FPS 之间。\n\n全彩练习菜单切换这段测了 14 秒，平均 59.11 FPS，最慢的连续 5 秒仍有 58.8 FPS。同一轮切换全彩擂台菜单，平均只有 36.35 FPS。一个游戏里，换一页就能差这么多。\n\n再看我的另一款眼镜游戏《整活派对》。在「接住接住」里，苹果往下掉，篮子接住就加一分。画面可以每秒更新近 60 次，接没接住仍按每秒 30 次判定。两次判定之间，按经过的时间把苹果画在中间的位置。多画一帧，苹果离篮子近一点，分数不会多算一次。\n\n我把 Canvas Boost v0.1.0 适配进测试版，还加了动作平滑和贴图复用。下面是首发版到优化测试版的全彩数据，单位为系统合成 FPS。\n\n• 17 款游戏稳定期，一代 23.25 → 59.32，二代 19.89 → 59.59\n• 24 项连续，含切页和加载，一代 23.06 → 58.68，二代 19.29 → 59.34\n\n每项测 8 秒，稳定期去掉首秒。连续测量保留首秒、切页和加载，排除应用启动。一代优化版最慢一秒，稳定期有 56 帧，连续测只有 39 帧。\n\n如果你在做仪表盘，还可以省下一笔。指针在动，底下的刻度每帧都要重画吗？我拿 2,048 格底图加一个活动指针做了独立库的版本对照。两边都开双缓冲，v0.1.0 每帧重画底图，v0.4.0 复用底图。一代从 40.50 到 59.57 FPS，二代从 42.48 到 59.64 FPS。\n\n【开源以后，别人怎么用？】\n\n爱玩的老乔在《出招吧！》评论区分享了他的三次测试。自己的游戏原版约 30 帧，接入 Boost 选直绘也约 30 帧，打开双缓冲后，他说「稳定59.8了」。这组数字来自老乔的自测。\n\nMono3D 的模型展示模块也接入了 Boost。他们在一代 RG 上测带高光的四环，19.92 → 53.86 FPS。换成实时计算整匹马的网格，只从 4.03 到 4.21 FPS。\n\n我更推荐读他们的 Misa 跟练对照。保留局部缓存再开全屏双缓冲，从读姿态到页面提交返回，中位耗时多了约 19 到 25 毫秒。他们参考 Boost 和 Chuzhao3D 的思路，自行做了局部快照和姿势预加载。在他们的模拟转头测试里，「无跳开合」超过 25 毫秒的间隔从 312 次降到 36 次，少了 88.5%。\n\n【拿自己最卡的那一页试试】\n\n用 AIUI Studio 打开仓库里的 examples/demo，轻点或按 Enter 就能切换直绘和双缓冲。v0.4.0 核心只有一个约 15 KB 的 JS 文件，没有运行时依赖。2D 游戏、实时图表和用 Canvas 画的 3D 场景都可以接。\n\n已有页面把 canvas-boost.js 和 LICENSE 放到 lib/。以 pages/index/index.ink 为例，假设画布 ID 为 scene，现有整帧绘制方法叫 drawFrame。在 <script setup> 里合并下面的代码，停掉这张画布原来的刷新循环。\n\nimport wx from 'wx'\nimport { createRenderer } from '../../lib/canvas-boost.js'\n\nexport default {\n  onReady() {\n    this.loop = createRenderer({\n      context: wx.createCanvasContext('scene'),\n      width: 480, height: 352,\n      doubleBuffer: true\n    })\n    this.loop.start((ctx, dt, seconds) => {\n      this.drawFrame(ctx, dt, seconds)\n    })\n  },\n  onHide() { this.loop?.pause() },\n  onShow() { this.loop?.resume() },\n  onUnload() { this.loop?.destroy() }\n}\n\n每次用传入的 ctx 同步画完整帧，清屏和提交交给 Boost。dt 和 seconds 的单位都是秒。开双缓冲后，检查 this.loop.getStats()。如果 mode 是 direct，看 fallback 找回退原因。\n\n最后再看一眼示例左下角。那个数字是应用提交速率。要复测显示端，固定画质和动作，关掉投屏录屏，只切换 doubleBuffer，按直绘、双缓冲、双缓冲、直绘的顺序跑，再反序复测。\n\n我用 Android Perfetto FrameTimeline 找到应用主图层对应的实际合成帧，去重、排除丢弃帧，用各段的间隔总数除以总秒数。这个结果反映画面合成，镜片到人眼的延迟还要另测。\n\nAIUI Canvas Boost 和 Chuzhao3D 都已被 Awesome AIUI 收录。谢谢维护者专门提到了直绘和双缓冲的真机对照，也谢谢每一位拿自己应用复测的朋友。\n\n也想给 AIUI 团队提个小建议。能不能让调试面板把「应用每秒提交多少帧」和「系统每秒合成多少帧」并排显示？这样，下一个看到 21 和 11 的人，就能少绕一点路。\n\n如果你也试了，欢迎在评论区或 GitHub Issues 留下眼镜代数、场景、直绘和双缓冲各跑多少帧，再说说操作跟不跟手。尤其想看打开双缓冲后反而变慢的例子。\n\n【开源项目与实测记录】\n\nAIUI Canvas Boost\nhttps://github.com/1977744311/aiui-canvas-boost\n\n中文接入示例\nhttps://github.com/1977744311/aiui-canvas-boost/blob/main/README.zh-CN.md#快速接入\n\n采集与复算步骤\nhttps://github.com/1977744311/aiui-canvas-boost/blob/main/benchmarks/README.zh-CN.md\n\n接入 Skill\nhttps://github.com/1977744311/aiui-canvas-boost/blob/main/skills/aiui-canvas-boost/SKILL.zh-CN.md\n\nBoost 版本实测\nhttps://github.com/1977744311/aiui-canvas-boost/blob/main/reports/versions.zh-CN.md\n\n小寒对绵绵的同局对比\nhttps://vip.rokid.com/desk/post?postId=169571\n\n《出招吧！》对战与首页记录\nhttps://github.com/1977744311/aiui-canvas-boost/blob/main/reports/history.zh-CN.md\n\n《整活派对》两代眼镜实测\nhttps://github.com/1977744311/aiui-canvas-boost/blob/main/reports/apps.zh-CN.md\n\n老乔的反馈\nhttps://vip.rokid.com/desk/post?postId=169571&replyId=253882\n\nMono3D 团队的报告\nhttps://github.com/EasonZhu1997/AIUI-Mono3D/blob/1be52e01291440b057e45ccde9a95ae3c020d9f0/reports/rg-comparison.md\n\nAwesome AIUI 收录回复\nhttps://github.com/yodaos-project/awesome-aiui/pull/12#issuecomment-7890291479", "rstar": "AIUI 进入 60 帧时代\n\n少侠，小寒使出「千风斩」时的翻身，你看清了吗？\n\n一代眼镜离线实测，《出招吧！》双人对战从平均 17 帧跑到 42 帧。那 60 帧在哪儿？我把两款游戏的真机成绩画在了图里。\n\n我也把这套画面加速方法开源了，叫 AIUI Canvas Boost。代码和测法放在评论区。\n\n智能体商店搜「出招吧！」，歪头选牌，点头出招。面对小寒这一刀，你选「挡」「返」还是「闪」？", "article": "少侠，先看《出招吧！》第 5 合。绵绵出了「挡」，小寒一记「千风斩」，最后蹦出来一个「破」字。\n\n这次别看谁赢，盯住小寒腾空转身的那一下。\n\n我把同一副眼镜、同一局对战的两次录屏放在了一起。上面是旧版，下面是新版，双方连出牌顺序都一样。六回合视频拖到第 29 秒就能看到。\n\n大家好，我是 Steven。《出招吧！》是我做的一款 Rokid AIUI 眼镜武侠卡牌游戏。歪头选牌，点头出招。小寒下落只要一瞬间，想让少侠看清这一瞬间，我却在画面上折腾了好一阵子。\n\n【这回，最让我高兴的数字是 0】\n\n单独拿一代眼镜测了多场双人对战。老猫打老猫，绵绵打绵绵，单绿、全彩都跑。优化前平均 17.11 帧，优化后 42.37 帧。\n\n还有一个数字。两张画面之间要是隔了十分之一秒，小寒的转身就可能看着像跳了一截。旧版测了 4 场，超过这个间隔的有 66 次。新版测了 16 场，一次也没碰到。\n\n这次一起改了模型、特效、画质和画面提交方式。视频给大家看动作，帧率用眼镜系统的合成记录单独算。\n\n【那 60 帧在哪儿？】\n\n还在《出招吧！》里。一代眼镜上，全彩练习菜单来回切换，测了 14 秒，平均 59.11 帧。把最慢的连续 5 秒单拎出来，平均也有 58.8 帧。\n\n我把这轮实时 3D 菜单测试的 20 段都放在图里。最慢的一段是全彩擂台切换，平均 36.35 帧。进了擂台，两个人同时出招，还有风刃和特效要画，负担又不同了。\n\n这些画面变顺，有个小窍门。准备两张画布，眼镜还在处理上一张时，游戏就能在另一张上画下一帧。可你刚把「挡」换成「闪」，就可以丢掉排队的旧画面，先把「闪」画出来。\n\n我把这套做法从《出招吧！》里拆了出来，起名叫 AIUI Canvas Boost。\n\n后来在我的另一款游戏《整活派对》里，我也用上了它。玩「接住接住」，苹果落得更顺了，落地的时间没变，接住一次也只加一分。游戏还是每秒判定 30 次，两次判定之间，多画出苹果往下落的过程。\n\n加上动作平滑和贴图复用，优化测试版 17 款游戏全彩稳定期平均跑到了一代 59.32 帧、二代 59.59 帧。把切页和加载也算上，24 项连着跑，分别是 58.68 和 59.34 帧。\n\n【没想到，《出招吧！》评论区又多了一份测试】\n\n爱玩的老乔拿自己的游戏试了三遍。原版大约 30 帧，接入 Boost 选直绘，还是 30 帧左右。打开双缓冲，他回来留了句「稳定59.8了」。\n\nMono3D 团队也把 Boost 用在模型展示里。做跟练时，他们更在意转头跟不跟手，自己做了局部缓存和姿势预加载。模拟转头测试里，「无跳开合」超过 25 毫秒的画面间隔从 312 次降到了 36 次。\n\n既然藏不住，干脆把代码、例子和测法都贡献出来，大家一起用。现在 Canvas Boost 和从《出招吧！》里走出来的 Chuzhao3D 都已经被 Awesome AIUI 收录了。\n\n想亲眼看看这记「千风斩」？\n\n在 Rokid 智能体商店搜「出招吧！」，选「实时 3D」，进「擂台 → 天下擂 → 开始匹配」。选到小寒，先别急着确认。等他打完一记快打，下一招就是「千风斩」。\n\n轮到你替绵绵出牌了。面对这一记「千风斩」，你会把「挡」换成哪张牌？\n\n【开源项目与实测记录】\n\nAIUI Canvas Boost\nhttps://github.com/1977744311/aiui-canvas-boost\n\n《出招吧！》对战与首页记录\nhttps://github.com/1977744311/aiui-canvas-boost/blob/main/reports/history.zh-CN.md\n\n《整活派对》两代眼镜实测\nhttps://github.com/1977744311/aiui-canvas-boost/blob/main/reports/apps.zh-CN.md\n\n老乔的反馈\nhttps://vip.rokid.com/desk/post?postId=169571&replyId=253882\n\nMono3D 团队的报告\nhttps://github.com/EasonZhu1997/AIUI-Mono3D/blob/1be52e01291440b057e45ccde9a95ae3c020d9f0/reports/rg-comparison.md\n\nAwesome AIUI 收录回复\nhttps://github.com/yodaos-project/awesome-aiui/pull/12#issuecomment-7890291479", "comment": "想亲眼看「千风斩」，在《出招吧！》选「实时 3D」，进「擂台 → 天下擂 → 开始匹配」。选到小寒先别急着确认，快打之后就是这招。\n\n《出招吧！》从 17 帧到 42 帧，哪些场景能接近 60 帧？完整过程和两代眼镜的实测数据都写在开发者论坛了。\nhttps://forum.rokid.com/post/detail/4043\n\n想自己试试，AIUI Canvas Boost 仓库里有复测步骤，还有一个轻点就能切换直绘和双缓冲的示例。\nhttps://github.com/1977744311/aiui-canvas-boost\n\n谢谢爱玩的老乔在《出招吧！》评论区分享他的游戏自测。原版和直绘都约 30 帧，开双缓冲后，他说「稳定59.8了」。\n\nMono3D 团队把 Boost 接进了模型展示，跟练时用自己做的局部缓存和姿势预加载。「无跳开合」的模拟转头测试里，超过 25 毫秒的画面间隔少了 88.5%。\nhttps://github.com/EasonZhu1997/AIUI-Mono3D/blob/1be52e01291440b057e45ccde9a95ae3c020d9f0/reports/rg-comparison.md"};
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
+const title='AIUI 进入 60 帧时代'
+const filenames=['01-出招吧对战','02-交帧顺序','03-实时菜单20段','04-轮播首秒']
+const descriptions=['对战帧率与停顿','两张画布如何交帧','20 段实时菜单实测','轮播首秒的时间轴']
+let current='dev',timer
+function show(key,go=true){
+ if(!['dev','rstar','article'].includes(key))key='dev'
+ current=key
+ const dev=key==='dev',short=key==='rstar'
+ for(const el of all('article')){
+   el.hidden=el.id!=='article-'+key
+   if(el.hidden)el.querySelector('video')?.pause()
+ }
+ for(const b of all('[data-key]'))b.setAttribute('aria-pressed',String(b.dataset.key===key))
+ document.body.classList.toggle('shortmode',short)
+ $('.headline span').textContent=dev?'已发布':'本地预览'
+ $('#channel').textContent=dev?'开发者论坛 · 已发布':short?'R 星社区 · 推荐图文帖':'R 星社区 · 长文备选'
+ for(const b of all('[data-copy]')){
+    if(!b.dataset.orig)b.dataset.orig=b.dataset.copy
+    const a=b.dataset.orig
+    const kind=short?({rich:'post',title:'comment',plain:'view'})[a]:a
+    const label=({rich:'复制带格式正文',title:'复制标题',plain:'复制纯文字',post:'复制整条短帖',comment:'复制首评',view:'打开长图'})[kind]
+    b.lastChild.nodeValue=label;b.dataset.copy=kind
+ }
+ $('#copyHint').textContent=short?'普通帖只有正文框，复制时会带上标题。长图请通过「添加照片」单独上传。':'正文不含标题、配图和视频。图片与视频需要在社区编辑器里单独上传。'
+ $('#expand span').textContent=short?'完整长图、四张分图和投稿说明':'封面、视频与投稿说明' 
+ $('#tip').textContent=dev?'已发布到「实战分享」。正文含慢放和 GitHub 示例，ZIP 留在本地。':'选创作长文、AI眼镜，优先关联《出招吧！》。上传六回合视频后检查第 29 秒。'
+ const covers=['配图/00-封面横版.png','配图/00-封面竖版.png']
+ $('#coverlink').href=$('#cover').src=covers[dev?0:1];$('#coverlink').classList.toggle('portrait',!dev)
+ $('#editor').href=dev?'https://forum.rokid.com/post/detail/4043':'https://vip.rokid.com/desk/articleCreate'
+ $('#editor').innerText=dev?'查看已发布的帖子 ↗':'打开 R 星编辑器 ↗'
+ const options=[['横版封面',covers[0],'16 ∶ 9'],['竖版封面',covers[1],'3 ∶ 4']]
+ if(!dev)options.reverse()
+ options.push(dev?['实测间隔重绘 · 8 倍慢放','附件/出招吧-合成间隔慢放.mp4','11 s']:['小寒对绵绵 · 同局录屏','附件/出招吧-六回合同局对比.mp4','39.1 s'])
+ for(const i of (dev?[0,1,2,3]:[0,2]))options.push([descriptions[i],'配图/'+filenames[i]+'.png','PNG'])
+ if(dev)options.push(['AIUI Studio 示例','附件/CanvasBoostDemo.zip','ZIP'])
+ options.push(['纯文字稿',dev?'01-开发者论坛.txt':'03-R星长文备选.txt','TXT'],['投稿步骤与首评','00-发布说明.txt','TXT'])
+ if(short){
+   $('#tip').textContent='选「发布帖子」，关联《出招吧！》。只上传一张长图或按顺序发四张分图。'
+   $('#editor').href='https://vip.rokid.com/desk/publish'
+   $('#editor').innerText='打开 R 星图文编辑器 ↗'
+   $('#coverlink').href=$('#cover').src='R星分图/01-千风斩.png'
+   options.length=0
+   options.push(['完整长图','02-R星社区长图.png','1080 × 5760'])
+   for(const name of ['01-千风斩','02-双人对战','03-真机帧率','04-开源与试玩'])options.push(['分图 '+name.replace('-','  '),'R星分图/'+name+'.png','3 ∶ 4'])
+   options.push(['短帖原文','02-R星社区短帖.txt','TXT'],['首评和开源地址','发布参考/R星首评.txt','TXT'],['投稿步骤','00-发布说明.txt','TXT'])
+ }
+ const panel=$('#assets');panel.replaceChildren()
+ for(const [name,file,type] of options){
+   const link=document.createElement('a');link.href=file;link.target='_blank';link.rel='noopener';link.textContent=name
+   if(type==='ZIP')link.download='CanvasBoostDemo.zip'
+   const fx=document.createElement('small');fx.textContent=type+' ↗';link.append(fx);panel.append(link)
+ }
+ if(go){
+  if(location.hash!=='#'+key){try{history.replaceState(null,'','#'+key)}catch{}}
+  window.scrollTo({top:0});$('aside').scrollTop=0
+ }
+}
+function friendly(s){clearTimeout(timer);let n=$('#notice');n.textContent=s;n.classList.add('show');timer=setTimeout(()=>n.classList.remove('show'),2600)}
+function htmlCopy(key){
+ const root=$('#article-'+key+' .body').cloneNode(true)
+ for(const f of root.querySelectorAll('figure,video,img'))f.remove()
+ for(const a of root.querySelectorAll('a')){a.removeAttribute('target');a.removeAttribute('rel')}
+ for(const td of root.querySelectorAll('th,td'))td.setAttribute('style','padding:8px 10px;border:1px solid #acc3b6;text-align:left;')
+ for(const b of root.querySelectorAll('pre'))b.setAttribute('style','white-space:pre-wrap;background-color:#f2f6f3;padding:14px;')
+ for(const c of root.querySelectorAll('pre code'))c.setAttribute('style','font-family:monospace;white-space:pre-wrap;')
+ return root.innerHTML
+}
+async function copy(mode,which){
+ if(mode==='view'){window.open('02-R星社区长图.png','_blank','noopener');return}
+ const value=mode==='title'?title:mode==='comment'?texts.comment:texts[which],rich=mode==='rich'?htmlCopy(which):null
+ let ok=false
+ try{
+  if(rich&&window.ClipboardItem){
+    await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([rich],{type:'text/html'}),'text/plain':new Blob([value],{type:'text/plain'})})])
+  }else if(!rich){await navigator.clipboard.writeText(value)}
+  else throw Error('clipboard type')
+  ok=true
+ }catch{
+   const oncopy=e=>{e.preventDefault();e.clipboardData.setData('text/plain',value);if(rich)e.clipboardData.setData('text/html',rich);ok=true}
+   document.addEventListener('copy',oncopy,{once:true})
+   try{ok=document.execCommand('copy')&&ok}catch{ok=false}
+   document.removeEventListener('copy',oncopy)
+ }
+ if(!ok){$('#manualtext').value=value;$('#manual').showModal();$('#manualtext').select();return}
+ friendly(mode==='post'?'已复制标题和完整短帖，请单独添加照片':mode==='comment'?'已复制首评与开源地址':mode==='title'?'已复制标题':mode==='plain'?'已复制纯文字正文和参考链接':'已复制正文与链接，请单独上传图和视频')
+}
+for(const b of all('[data-key]'))b.addEventListener('click',()=>show(b.dataset.key))
+for(const b of all('[data-copy]'))b.addEventListener('click',()=>copy(b.dataset.copy,current))
+$('#expand').addEventListener('click',e=>{
+ e.preventDefault();const opened=$('#assets').toggleAttribute('data-open')
+ $('#symbol').textContent=opened?'－':'＋';$('#expand').setAttribute('aria-expanded',String(opened))
+})
+$('#back').addEventListener('click',e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'})})
+addEventListener('hashchange',()=>show(location.hash.slice(1)))
+show(location.hash.slice(1),false)
+
+</script>
+</body>
+</html>
